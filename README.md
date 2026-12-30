@@ -21,8 +21,12 @@ Quadro tático de futebol pra montar jogadas e ensinar quem está começando no 
 | `app.js` | Campo, desenho, animação e painéis |
 | `dados.js` | Elenco, formações, aulas e gírias |
 
-A página abre sempre limpa, na escalação padrão. Quadros salvos, escalação padrão e elenco ficam só no navegador de quem salvou. Pra passar um quadro adiante, use "Copiar código".
+A página abre sempre com o campo vazio. Quadros, escalação salva e elenco ficam só no navegador de quem salvou. Pra passar um quadro adiante, use "Copiar código".
 
 ## Atalhos
 
 `1` a `6` trocam a ferramenta, `Espaço` dá play, `F` recolhe o painel, `Ctrl+Z` desfaz.
+
+## Publicar
+
+Ao mudar `app.js`, `dados.js` ou `estilo.css`, troque o `?v=` do arquivo no `index.html`. Sem isso o navegador pode usar a versão antiga por alguns minutos.

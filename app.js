@@ -25,8 +25,12 @@ const ajuste = (p, i, h, bu) => {
 const mundo = (t, [x, y]) => t ? [100 - x, 100 - y] : [x, y];
 const poe = (t, f, h = 50, bu = "equil") => forma(f).slots.map((p, i) => mundo(t, ajuste(p, i, h, bu)).map(v => r1(lim(v, 1, 99))));
 const novoPasso = (fa, fb) => ({ t: "", p: [poe(0, fa), poe(1, fb)], b: [50, 50], d: [], hl: [], s: [{h:50,bu:"equil"},{h:50,bu:"equil"}] });
-const inicial = () => ({ v: 1, times: [time("4-3-3 Contenção", KITS[0]), time("4-4-2", KITS[1])], passos: [novoPasso("4-3-3 Contenção", "4-4-2")], bagre: 1, imp: false });
-let S = inicial(), at = 0, sel = null, aba = "tatica", lado = 0, filtro = "ini", fer = "mover", cor = "#ffffff", outra = "#00ffa8", linhaDe = { passe: "cheia", corrida: "ponto", caneta: "cheia", zona: "ponto" }, nomes = true, adv = true, vert = null, lanceAb = false, vel = 1, ordem = "nota", aula = -1, reserva = null, pendente = null, ctrl = 0;
+// O quadro começa vazio. Cada time tem sempre 11 vagas; "fora" marca as que ainda não entraram em campo.
+const vazio = (f, cor) => { const T = time(f, cor); T.j.forEach(j => j.fora = true); return T; };
+const inicial = () => ({ v: 1, times: [vazio("4-3-3 Contenção", KITS[0]), vazio("4-4-2", KITS[1])], passos: [novoPasso("4-3-3 Contenção", "4-4-2")], bagre: -1, imp: false });
+const emCampo = T => T.j.filter(j => !j.fora).length;
+const rotulo = T => { const n = emCampo(T); return n === 11 ? T.f : n ? `${n} em campo` : "Vazio"; };
+let S = inicial(), at = 0, sel = null, aba = "tatica", lado = 0, filtro = "ini", fer = "mover", cor = "#ffffff", outra = "#00ffa8", linhaDe = { passe: "cheia", corrida: "ponto", caneta: "cheia", zona: "ponto" }, nomes = true, adv = true, vert = null, lanceAb = false, vel = 1, ordem = "nota", aula = -1, reserva = null, pendente = null, avulso = -1, ctrl = 0;
 let elenco = [];
 const app = $("app"), gaveta = matchMedia("(max-width:999px)");
 const I = Object.fromEntries(Object.entries({
@@ -53,13 +57,14 @@ const limpa = o => {
   const nu = (v, d = 0) => Number.isFinite(+v) ? +v : d, pt = p => [r1(lim(nu(p?.[0], 50))), r1(lim(nu(p?.[1], 50)))];
   const hex = (c, d) => /^#[0-9a-f]{6}$/i.test(c) ? c : d, tx = (s, n) => String(s ?? "").slice(0, n);
   if (!o || !Array.isArray(o.times) || o.times.length !== 2 || !Array.isArray(o.passos) || !o.passos.length) throw 0;
-  const times = o.times.map((t, k) => { const f = forma(t.f), b = time(f.nome, hex(t.cor, KITS[k])); b.j.forEach((j, i) => { const v = t.j?.[i] || {}; j.n = lim(Math.round(nu(v.n, j.n)), 1, 99); j.nome = tx(v.nome, 24); j.fn = tx(v.fn, 40); if (POSICOES[v.pos]) j.pos = v.pos; }); return b; });
+  const times = o.times.map((t, k) => { const f = forma(t.f), b = time(f.nome, hex(t.cor, KITS[k])); b.j.forEach((j, i) => { const v = t.j?.[i] || {}; j.n = lim(Math.round(nu(v.n, j.n)), 1, 99); j.nome = tx(v.nome, 24); j.fn = tx(v.fn, 40); if (POSICOES[v.pos]) j.pos = v.pos; if (v.fora === true) { j.fora = true; j.nome = j.fn = ""; } }); return b; });
   const passos = o.passos.slice(0, 30).map(p => ({ t: tx(p.t, 300), b: pt(p.b),
     p: [0,1].map(k => times[k].j.map((_, i) => pt(p.p?.[k]?.[i]))),
     d: (Array.isArray(p.d) ? p.d : []).slice(0, 80).filter(d => ["passe","corrida","caneta","zona"].includes(d?.k) && Array.isArray(d.p) && d.p.length > 1).map(d => ({ k: d.k, c: hex(d.c, "#ffffff"), ...(["cheia","ponto"].includes(d.e) && { e: d.e }), p: d.p.slice(0, 200).map(pt) })),
     hl: (Array.isArray(p.hl) ? p.hl : []).filter(i => i >= 0 && i < 11).map(Number),
     s: [0,1].map(k => ({ h: lim(nu(p.s?.[k]?.h, 50), 1, 100), bu: ["curto","equil","contra"].includes(p.s?.[k]?.bu) ? p.s[k].bu : "equil" })) }));
-  return { v: 1, times, passos, bagre: Number.isInteger(o.bagre) ? lim(o.bagre, -1, 10) : -1, imp: !!o.imp };
+  const bagre = Number.isInteger(o.bagre) ? lim(o.bagre, -1, 10) : -1;
+  return { v: 1, times, passos, bagre: times[0].j[bagre]?.fora ? -1 : bagre, imp: !!o.imp };
 };
 const codifica = () => "BAGRE" + btoa(Array.from(new TextEncoder().encode(JSON.stringify(S)), b => String.fromCharCode(b)).join(""));
 const decodifica = c => limpa(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c.trim().replace(/^BAGRE/, "").replace(/\s/g, "")), x => x.charCodeAt(0)))));
@@ -141,9 +146,9 @@ const svgBola = () => { const r = R() * .56; let s = ""; for (let k = 0; k < 5; 
 // Linha de impedimento do nosso ataque: penúltimo deles, a bola ou o meio-campo, o que estiver mais avançado.
 const svgImp = () => {
   $("gFora").innerHTML = ""; fora = []; if (!S.imp || !adv) return "";
-  const q = vista || passo(), ys = q.p[1].map(p => p[1]).sort((a, b) => b - a), y = Math.max(ys[1], q.b[1], 50), gr = lim(1 / escTela, 1, 1.9); let av = "";
+  const q = vista || passo(), ys = q.p[1].filter((_, i) => !S.times[1].j[i].fora).map(p => p[1]).sort((a, b) => b - a), y = Math.max(ys[1] ?? 50, q.b[1], 50), gr = lim(1 / escTela, 1, 1.9); let av = "";
   let s = ret(0, y, 100, 100, 'fill="#ff3b30" fill-opacity=".1"') + linha([[0,y],[100,y]], `stroke="#ffd21f" stroke-width="${3.5*gr}" stroke-dasharray="${12*gr} ${8*gr}"`, "");
-  q.p[0].forEach(p => { if (p[1] <= y + .4) return; const [x, z] = xy(p), k = R() * zoom(p), fs = 14 * gr; s += `<circle cx="${n1(x)}" cy="${n1(z)}" r="${k*1.7}" fill="#ff3b30" fill-opacity=".35" stroke="#ff5a4e" stroke-width="3"/>`; fora.push([x-fs*2.7, z-k*1.7-fs*1.75, x+fs*2.7, z-k*1.7-fs*.25]); av += `<rect x="${n1(x-fs*2.7)}" y="${n1(z-k*1.7-fs*1.75)}" width="${fs*5.4}" height="${fs*1.5}" rx="${fs*.75}" fill="#c9241a"/><text x="${n1(x)}" y="${n1(z-k*1.7-fs*.66)}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="Familjen Grotesk,Arial,sans-serif" fill="#fff">Impedido</text>`; });
+  q.p[0].forEach((p, i) => { if (S.times[0].j[i].fora || p[1] <= y + .4) return; const [x, z] = xy(p), k = R() * zoom(p), fs = 14 * gr; s += `<circle cx="${n1(x)}" cy="${n1(z)}" r="${k*1.7}" fill="#ff3b30" fill-opacity=".35" stroke="#ff5a4e" stroke-width="3"/>`; fora.push([x-fs*2.7, z-k*1.7-fs*1.75, x+fs*2.7, z-k*1.7-fs*.25]); av += `<rect x="${n1(x-fs*2.7)}" y="${n1(z-k*1.7-fs*1.75)}" width="${fs*5.4}" height="${fs*1.5}" rx="${fs*.75}" fill="#c9241a"/><text x="${n1(x)}" y="${n1(z-k*1.7-fs*.66)}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="Familjen Grotesk,Arial,sans-serif" fill="#fff">Impedido</text>`; });
   $("gFora").innerHTML = av;
   return s;
 };
@@ -159,7 +164,7 @@ const montaCampo = () => {
 };
 // Em pé no computador, as barras vão pros lados e o campo usa a altura toda.
 const emPe = () => $("palco").classList.toggle("vertical", vert === true);
-const ordemJog = () => { const l = []; if (adv) for (let i = 0; i < 11; i++) l.push([1, i]); for (let i = 0; i < 11; i++) l.push([0, i]); l.sort((a, b) => chao(posDe(...a))[1] - chao(posDe(...b))[1]); return l; };
+const ordemJog = () => { const l = []; for (const t of adv ? [1, 0] : [0]) S.times[t].j.forEach((j, i) => { if (!j.fora) l.push([t, i]); }); l.sort((a, b) => chao(posDe(...a))[1] - chao(posDe(...b))[1]); return l; };
 /* ---------- nomes sem choque ---------- */
 // Cada nome procura um lugar livre em volta do próprio jogador: embaixo, em cima ou dos lados.
 // Sem espaço, encurta; em último caso some a sigla do adversário, nunca o nick de alguém.
@@ -254,11 +259,11 @@ const pintaBarras = () => {
   const deCasa = TINTAS.some(([c]) => c === cor), tipo = linhaDe[fer], tr = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke-width="3" ${d}/></svg>`;
   $("corl").innerHTML = `<div class="tipo">${[["cheia","Linha cheia",""],["ponto","Linha pontilhada",'stroke-dasharray=".1 6"']].map(([k, n, d]) => `<button data-e="${k}" aria-pressed="${tipo === k}" aria-label="${n}" title="${n}">${tr(d)}</button>`).join("")}</div>
   <div class="tintas">${TINTAS.map(([c, n]) => `<button class="cor" data-c="${c}" aria-pressed="${cor === c}" aria-label="Desenhar em ${n}" title="${n[0].toUpperCase() + n.slice(1)}" style="--c:${c}"><i></i></button>`).join("")}<label class="cor outra${deCasa ? "" : " on"}" title="Outra cor"${deCasa ? "" : ` style="--c:${cor}"`}><i></i><input type="color" id="outraCor" value="${outra}" aria-label="Outra cor"></label></div>`;
-  $("ver").innerHTML = `<button class="vira" data-v="vert" title="Virar o campo">${pe ? I.horiz : I.vert}Virar pra ${pe ? "horizontal" : "vertical"}</button>` + [["nomes","Nomes",nomes],["adv","Adversário",adv],["imp","Impedimento",S.imp]].map(([k, n, v]) => `<button data-v="${k}" aria-pressed="${!!v}">${n}</button>`).join("");
+  $("ver").innerHTML = `<button class="vira" data-v="vert" title="Virar o campo">${pe ? I.horiz : I.vert}Virar pra ${pe ? "horizontal" : "vertical"}</button>` + [["nomes","Nomes",nomes],["adv","Adversário",adv && emCampo(S.times[1])],["imp","Impedimento",S.imp]].map(([k, n, v]) => `<button data-v="${k}" aria-pressed="${!!v}">${n}</button>`).join("");
   $("palco").classList.toggle("desenhando", ehDes()); $("palco").classList.toggle("apagando", fer === "apagar");
   $("desfaz").disabled = !ant.length; $("refaz").disabled = !prox.length;
-  $("placar").innerHTML = [0, 1].map(t => `<button data-t="${t}" aria-pressed="${aba === "tatica" && lado === t && (gaveta.matches ? app.classList.contains("gaveta") : !app.classList.contains("foco"))}" aria-label="Mudar tática: ${t ? "adversário" : esc(CLUBE.nome)}, ${S.times[t].f}">${camisa(S.times[t].cor)}<span><b>${S.times[t].f}</b><small>${t ? "Adversário" : esc(CLUBE.nome)}</small></span></button>`).join("<i>x</i>");
-  $("modo").innerHTML = pendente ? `<button class="pil" data-larga="1">${I.x}Cancelar</button><span>Clique no lugar de ${esc(pendente)}</span>` : aula < 0 ? "" : `<button class="pil" data-sai="1">${I.x}Sair da aula</button><span>${AULAS[aula].nome}</span>${!tocando && at === S.passos.length - 1 && aula < AULAS.length - 1 ? `<button class="pil ac" data-prox="1">Próxima aula</button>` : ""}`;
+  $("placar").innerHTML = [0, 1].map(t => `<button data-t="${t}" aria-pressed="${aba === "tatica" && lado === t && (gaveta.matches ? app.classList.contains("gaveta") : !app.classList.contains("foco"))}" aria-label="Mudar tática: ${t ? "adversário" : esc(CLUBE.nome)}, ${rotulo(S.times[t])}">${camisa(S.times[t].cor)}<span><b>${rotulo(S.times[t])}</b><small>${t ? "Adversário" : esc(CLUBE.nome)}</small></span></button>`).join("<i>x</i>");
+  $("modo").innerHTML = pendente ? `<button class="pil" data-larga="1">${I.x}Cancelar</button><span>${S.times[0].j.some(j => j.nome === pendente) ? `Clique no novo lugar de ${esc(pendente)}` : emCampo(S.times[0]) < 11 ? `Clique no campo pra colocar ${esc(pendente)}` : `Clique em quem dá lugar a ${esc(pendente)}`}</span>` : avulso >= 0 ? `<button class="pil ac" data-larga="1">Pronto</button><span>Clique no campo: ${emCampo(S.times[avulso])} de 11</span>` : aula < 0 ? "" : `<button class="pil" data-sai="1">${I.x}Sair da aula</button><span>${AULAS[aula].nome}</span>${!tocando && at === S.passos.length - 1 && aula < AULAS.length - 1 ? `<button class="pil ac" data-prox="1">Próxima aula</button>` : ""}`;
 };
 // O passo a passo só ocupa espaço quando a pessoa abre, ou durante uma aula.
 const mostraLance = v => { lanceAb = v; if (!v && tocando) { para(); pinta(false); } pintaLance(); };
@@ -287,26 +292,27 @@ const ABO = [[30,"Recuada"],[50,"Equilibrada"],[70,"Alta"],[90,"Agressiva"]];
 const ORD = { nota: ["Nota", m => m.nota], gols: ["Gols", m => m.gols], assist: ["Assist.", m => m.assist], jogos: ["Jogos", m => m.jogos] };
 const ABAS = {
   tatica: ["Tática", () => {
-    const T = S.times[lado], f = forma(T.f), s = passo().s[lado];
+    const T = S.times[lado], f = forma(T.f), s = passo().s[lado], n = emCampo(T);
     const l = FORMACOES.filter(x => filtro === "ini" ? INICIANTE.includes(x.nome) : x.tras === +filtro);
     return seg("lado", [[0, esc(CLUBE.nome || "Nosso time"), kt(S.times[0].cor)], [1, "Adversário", kt(S.times[1].cor)]], lado, "time") +
-    `<h2>${f.nome}</h2><p class="p">${f.oque}</p><div class="pc"><div><b>Ponto forte</b><span>${f.bom}</span></div><div><b>Cuidado</b><span>${f.cuidado}</span></div></div>
-    <h3>Trocar formação</h3>${seg("filtro", [["ini","Fáceis"],["3","3 atrás"],["4","4 atrás"],["5","5 atrás"]], filtro)}
-    <div class="minis">${l.map(x => `<button data-form="${x.nome}" aria-pressed="${x.nome === T.f}">${mini(x)}${x.nome}</button>`).join("")}</div>
-    <h3>Abordagem defensiva</h3>${seg("abo", ABO, +s.h)}
+    (n === 11 ? `<h2>${f.nome}</h2><p class="p">${f.oque}</p><div class="pc"><div><b>Ponto forte</b><span>${f.bom}</span></div><div><b>Cuidado</b><span>${f.cuidado}</span></div></div>` : `<h2>${n ? `${n} de 11 em campo` : lado ? "Sem adversário" : "Campo vazio"}</h2><p class="p">Coloque um por um clicando no campo, ou escolha uma formação e os 11 entram de uma vez.</p>`) +
+    `<div class="acoes" style="margin-top:10px">${n < 11 ? `<button class="pil ${avulso === lado ? "am" : "ac"}" data-a="avulso">${avulso === lado ? "Parar" : "Colocar um por um"}</button>` : ""}${n ? `<button class="pil" data-a="esvazia">Tirar todos do campo</button>` : ""}</div>
+    <h3>${n === 11 ? "Trocar formação" : "Escolher formação"}</h3>${seg("filtro", [["ini","Fáceis"],["3","3 atrás"],["4","4 atrás"],["5","5 atrás"]], filtro)}
+    <div class="minis">${l.map(x => `<button data-form="${x.nome}" aria-pressed="${n === 11 && x.nome === T.f}">${mini(x)}${x.nome}</button>`).join("")}</div>
+    ${n ? `<h3>Abordagem defensiva</h3>${seg("abo", ABO, +s.h)}
     <div class="linha" style="margin-top:12px"><label for="alt">Altura da linha</label><output id="altV">${s.h}</output></div><input type="range" id="alt" min="1" max="100" value="${s.h}">
     <p class="p" style="margin:0">${s.h < 40 ? "Time atrás, perto do próprio gol. Seguro, mas chama pressão." : s.h < 62 ? "Meio-termo. Comece por aqui." : "Time adiantado. Aperta a saída deles e deixa espaço nas costas."}</p>
     <h3>Estilo de construção</h3>${seg("bu", [["curto","Passe curto"],["equil","Equilibrado"],["contra","Contra-ataque"]], s.bu)}
-    <p class="p">${{curto:"Todo mundo se aproxima pra tocar de pé em pé.",equil:"Mistura passe curto com bola longa.",contra:"Os da frente ficam adiantados esperando a bola longa."}[s.bu]}</p>
+    <p class="p">${{curto:"Todo mundo se aproxima pra tocar de pé em pé.",equil:"Mistura passe curto com bola longa.",contra:"Os da frente ficam adiantados esperando a bola longa."}[s.bu]}</p>` : ""}
     <h3>Cor do uniforme</h3><div class="cores">${KITS.map((c, i) => `<button data-kit="${c}" aria-pressed="${c === T.cor}" aria-label="${["Azul","Vermelho","Branco","Preto","Roxo","Laranja","Turquesa","Rosa"][i]}" style="--c:${c}"><i></i></button>`).join("")}</div>
-    <h3>Quadro</h3><div class="acoes" style="margin:0"><button class="pil" data-a="arruma">Realinhar o time</button><button class="pil" data-a="espelha">Inverter o lado do lance</button></div>`;
+    ${n ? `<h3>Quadro</h3><div class="acoes" style="margin:0"><button class="pil" data-a="arruma">Realinhar o time</button><button class="pil" data-a="espelha">Inverter o lado do lance</button></div>` : ""}`;
   }],
   jogador: ["Jogador", () => {
-    if (!sel || sel.t > 1) return `<h2>Toque em alguém no campo</h2><p class="p">Aqui aparece o que a posição faz, quem joga nela e qual função usar.</p>${elenco.length ? `<h3>Ou escolha pelo elenco</h3><div class="chips">${elenco.map(m => `<button data-acha="${esc(m.nome)}">${esc(m.nome)}</button>`).join("")}</div>` : ""}`;
+    if (!sel || sel.t > 1) return `<h2>${emCampo(S.times[0]) + emCampo(S.times[1]) ? "Clique em alguém no campo" : "Ninguém em campo ainda"}</h2><p class="p">Aqui aparece o que a posição faz, quem joga nela e qual função usar.</p>${elenco.length ? `<h3>Ou escolha pelo elenco</h3><div class="chips">${elenco.map(m => `<button data-acha="${esc(m.nome)}">${esc(m.nome)}</button>`).join("")}</div>` : ""}`;
     const T = S.times[sel.t], j = T.j[sel.i], p = POSICOES[j.pos], b = !sel.t && S.bagre === sel.i, m = !sel.t && elenco.find(x => x.nome === j.nome);
     return `<div class="ficha" ${kt(T.cor)}>${camisa(T.cor, j.n)}${b ? `<span class="selo">O bagre</span>` : ""}<h2>${esc(j.nome || p[0])}</h2><p class="p">${j.nome ? `${p[0]}${m && m.pro ? `, ${esc(m.pro)} no jogo` : ""}` : sel.t ? "Adversário" : "Sem dono ainda"}</p></div>
     ${m && m.jogos ? `<div class="nums">${[["Geral",m.geral],["Nota",pct(m.nota)],["Gols",m.gols],["Assist.",m.assist],["Jogos",m.jogos],["Passe",m.passe + "%"],["Desarmes",m.des],["Craque",m.craque]].filter(x => x[1] != null && x[1] !== "undefined%").map(([a, v]) => `<div><b>${esc(v)}</b><span>${a}</span></div>`).join("")}</div>` : ""}
-    ${sel.t ? "" : `<div class="acoes"><button class="pil ${b ? "" : "am"}" data-a="bagre">${b ? "Tirar o título de bagre" : "Este é o bagre"}</button></div>`}
+    <div class="acoes">${sel.t ? "" : `<button class="pil ${b ? "" : "am"}" data-a="bagre">${b ? "Tirar o título de bagre" : "Este é o bagre"}</button>`}<button class="pil" data-a="tira" title="Tirar do campo (Delete)">Tirar do campo</button></div>
     <h3>Quem joga aqui</h3>${sel.t || !elenco.length ? "" : `<div class="chips">${elenco.map(x => `<button data-poe="${esc(x.nome)}" aria-pressed="${x.nome === j.nome}">${esc(x.nome)}${(q => q && x.nome !== j.nome ? `<small>${q.pos}</small>` : "")(T.j.find(y => y.nome === x.nome))}</button>`).join("")}</div>${elenco.some(x => x.nome !== j.nome && T.j.some(y => y.nome === x.nome)) ? `<p class="p">A sigla mostra onde a pessoa já joga. Escolher alguém escalado troca os dois de lugar.</p>` : ""}`}
     <div class="duas"><label class="rot">${sel.t || !elenco.length ? "Nome" : "Outro nome"}<input type="text" id="jNome" maxlength="24" value="${m ? "" : esc(j.nome)}" autocomplete="off"></label><label class="rot">Número<input type="number" id="jNum" min="1" max="99" value="${j.n}"></label></div>
     <h3>O que o ${p[0].toLowerCase()} faz</h3><div class="guia"><div><b>Com a bola</b>${p[1]}</div><div><b>Sem a bola</b>${p[2]}</div><div class="nao"><b>Erro de bagre</b>${p[3]}</div></div>
@@ -317,10 +323,11 @@ const ABAS = {
     const c = CLUBE.campanha, top = k => [...elenco].sort((a, b) => (b[k]||0) - (a[k]||0))[0], temN = elenco.some(m => m.jogos), l = temN ? [...elenco].sort((a, b) => (ORD[ordem][1](b)||0) - (ORD[ordem][1](a)||0)) : elenco;
     return `<h2>${esc(CLUBE.nome)}</h2><div class="camp" role="img" aria-label="${c.v} vitórias, ${c.e} empates, ${c.d} derrotas"><i style="flex:${c.v};background:var(--verde)"></i><i style="flex:${c.e};background:#a3b5a8"></i><i style="flex:${c.d};background:#e5483d"></i></div><div><span>${c.v} vitórias</span><span>${c.e} empates</span><span>${c.d} derrotas</span></div>
     ${temN ? `<div class="topo3">${[["Artilheiro","gols"],["Garçom","assist"],["Melhor nota","nota"]].map(([t, k]) => `<div><span>${t}</span><b>${pct(top(k)[k])}</b><em>${esc(top(k).nome).replace(/_/g, "_<wbr>")}</em></div>`).join("")}</div>` : ""}
-    <h3>${pendente ? `Toque no lugar de ${esc(pendente)} no campo` : "Toque num nome pra escalar"}</h3>
+    <h3>${pendente ? `Agora clique no campo` : "Clique num nome e depois no campo"}</h3>
     ${temN ? seg("ordem", Object.entries(ORD).map(([k, v]) => [k, v[0]]), ordem) : ""}
     <ul class="lista">${l.map(m => { const j = S.times[0].j.find(x => x.nome === m.nome); return `<li><button class="it memb" data-m="${esc(m.nome)}" aria-pressed="${pendente === m.nome}"><span class="ger" aria-label="Geral">${esc(m.geral || "")}</span><span style="font-size:inherit"><b>${esc(m.nome)}</b><span>${j ? `Escalado de ${j.pos}` : "No banco"}${m.jogos ? `, ${nJ(m)}` : ""}</span></span>${temN ? `<span class="val">${pct(ORD[ordem][1](m) ?? "")}</span>` : ""}</button></li>`; }).join("")}</ul>
-    <div class="acoes"><button class="pil ac" data-a="escala">Escalar automático</button><button class="pil" data-a="limpaN">Tirar todos</button><button class="pil" data-a="padrao">Salvar como padrão</button></div><p class="p">O botão Resetar volta pra escalação padrão${padrao ? "" : ". Enquanto você não salvar a sua, é a automática"}.</p>
+    <div class="acoes"><button class="pil ac" data-a="escala">Escalar automático</button><button class="pil" data-a="limpaN">Tirar os nomes</button></div>
+    <h3>Escalação salva</h3><p class="p">${padrao ? "O quadro abre sempre vazio. Coloque a sua com um clique." : "Monte o time uma vez, salve e depois coloque com um clique."}</p><div class="acoes" style="margin-top:10px">${padrao ? `<button class="pil ac" data-a="usaPadrao">Colocar a salva</button>` : ""}<button class="pil" data-a="padrao">${padrao ? "Salvar a atual no lugar" : "Salvar a atual"}</button></div>
     <details><summary>Atualizar estatísticas</summary><p class="p" style="margin:0">Abra os <a href="https://proclubs.ea.com/api/fc/members/stats?platform=common-gen5&clubId=${CLUBE.id}" target="_blank" rel="noopener">dados do clube na EA</a>, copie a página toda e cole aqui. Também aceita só nomes, um por linha.</p><textarea class="cx" id="cola" rows="3" aria-label="Dados da EA ou nomes"></textarea><div class="acoes"><button class="pil ac" data-a="importa">Atualizar elenco</button><a class="pil" href="https://proclubstracker.com/club/${CLUBE.id}?platform=common-gen5&div=6" target="_blank" rel="noopener">Abrir tracker</a></div></details>
     <p class="p" style="margin-top:14px">Números de ${esc(le("elencoData") || CLUBE.atualizado)}, da EA e do Pro Clubs Tracker.</p>`; }],
   dic: ["Gírias", () => `<h2>Pra entender a gritaria no chat</h2><dl>${DICIONARIO.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>
@@ -338,10 +345,10 @@ const pintaPainel = () => {
 };
 const recolhe = v => { app.classList.toggle("foco", v); const b = $("foco"); b.setAttribute("aria-expanded", !v); b.setAttribute("aria-label", v ? "Abrir painel" : "Recolher painel"); b.title = `${v ? "Abrir" : "Recolher"} painel (F)`; };
 const trocaFoco = () => { recolhe(!app.classList.contains("foco")); pintaPainel(); pintaBarras(); pintaLance(); };
-const larga = () => { if (!pendente) return; pendente = null; pintaPainel(); pintaBarras(); };
-const vaiPara = (k, abre = true) => { if (k !== "elenco") pendente = null; aba = k; app.classList.toggle("gaveta", abre); if (abre) recolhe(false); pintaPainel(); pintaBarras(); pintaLance(); };
+const larga = () => { if (!pendente && avulso < 0) return; pendente = null; avulso = -1; pintaPainel(); pintaBarras(); };
+const vaiPara = (k, abre = true) => { if (k !== "elenco") pendente = null; if (k !== "tatica") avulso = -1; aba = k; app.classList.toggle("gaveta", abre); if (abre) recolhe(false); pintaPainel(); pintaBarras(); pintaLance(); };
 const fechaFolha = () => { if (!app.classList.contains("gaveta")) return; app.classList.remove("gaveta"); pintaPainel(); pintaBarras(); pintaLance(); };
-const pinta = (tudo = true) => { pintaCampo(); pintaBarras(); pintaLance(); if (tudo) pintaPainel(); };
+const pinta = (tudo = true) => { if (sel && sel.t < 2 && S.times[sel.t].j[sel.i].fora) sel = null; if (avulso >= 0 && emCampo(S.times[avulso]) === 11) avulso = -1; pintaCampo(); pintaBarras(); pintaLance(); if (tudo) pintaPainel(); };
 
 /* ---------- animação ---------- */
 const para = () => { if (!tocando) return; cancelAnimationFrame(tocando.raf); clearTimeout(tocando.t); tocando = null; vista = null; };
@@ -373,7 +380,7 @@ const montaAula = i => {
 const abreAula = i => {
   para(); if (aula < 0) reserva = { S: clone(S), at, ant: [...ant], prox: [...prox] };
   S = montaAula(i); aula = i; ant.length = prox.length = 0;
-  at = 0; sel = null; adv = true; fer = "mover"; pendente = null; app.classList.remove("gaveta"); tocando = {}; pinta(); segue();
+  at = 0; sel = null; adv = true; fer = "mover"; pendente = null; avulso = -1; app.classList.remove("gaveta"); tocando = {}; pinta(); segue();
 };
 const fechaAula = () => { para(); if (reserva) { S = reserva.S; at = reserva.at; ant.splice(0, Infinity, ...reserva.ant); prox.splice(0, Infinity, ...reserva.prox); } reserva = null; aula = -1; pinta(); };
 
@@ -393,7 +400,7 @@ const completa = l => { const por = Object.fromEntries(leElenco(JSON.stringify(C
 const setor = p => p === "GOL" ? "G" : ["ZAG","LD","LE","ADD","ADE"].includes(p) ? "D" : ["ATA","SA","PD","PE"].includes(p) ? "A" : "M";
 // Primeiro quem joga exatamente na posição, depois no setor, e o resto nas vagas da frente pra trás.
 const escala = () => {
-  const J = S.times[0].j; J.forEach(j => j.nome = "");
+  const T = S.times[0], J = T.j, b = poe(0, T.f); J.forEach((j, i) => { j.nome = ""; if (j.fora) { delete j.fora; S.passos.forEach(q => q.p[0][i] = [...b[i]]); } });
   let r = [...elenco].sort((a, b) => (b.jogos||0) - (a.jogos||0)).slice(0, 11);
   for (const ok of [(j, m) => j.pos === m.pos, (j, m) => setor(j.pos) === m.g, () => true]) r = r.filter(m => { const v = [...J].reverse().find(j => !j.nome && ok(j, m)); if (v) v.nome = m.nome; return !v; });
 };
@@ -409,18 +416,21 @@ const trocaForma = (t, nome) => {
   if (!t && S.bagre >= 0) S.bagre = dono.findIndex(j => j?.bg);
   if (sel?.t === t) sel = null;
 };
-// Escalação pra onde o Resetar volta: a que a pessoa salvou como padrão ou, sem nenhuma, a automática.
+// Escalação que a pessoa guardou pra colocar com um clique. Nunca entra sozinha.
 let padrao = null;
-const guardaPadrao = () => { padrao = clone({ v: 1, times: S.times, passos: [novoPasso(S.times[0].f, S.times[1].f)], bagre: S.bagre }); guarda("padrao", padrao); };
-const voltaEscalacao = () => {
-  const [a, b] = S.times, era = S.bagre, quem = era >= 0 ? a.j[era].nome : "", P = padrao ? clone(padrao) : inicial();
-  S.times = [{ ...P.times[0], cor: a.cor }, time(b.f, b.cor)]; S.bagre = P.bagre;
-  if (!padrao) escala();
-  // O título de bagre é da pessoa, não da vaga: segue com ela onde ela estiver.
-  const i = quem ? S.times[0].j.findIndex(j => j.nome === quem) : -1;
-  if (era < 0) S.bagre = -1; else if (i >= 0) S.bagre = i; else if (S.bagre < 0) S.bagre = era;
-  if (a.f !== S.times[0].f) trocaForma(0, a.f);
+const guardaPadrao = () => { padrao = clone({ v: 1, times: S.times, passos: [{ ...passo(), t: "", d: [], hl: [] }], bagre: S.bagre }); guarda("padrao", padrao); };
+const usaPadrao = () => { const P = clone(padrao), q0 = P.passos[0]; S.times[0] = P.times[0]; S.bagre = P.bagre; S.passos.forEach(q => { q.p[0] = clone(q0.p[0]); q.s[0] = { ...q0.s[0] }; }); };
+// Quem entra clicando no campo ocupa a vaga livre mais perto do clique, e com ela a posição.
+const coloca = (t, p, nome = "") => {
+  const T = S.times[t], ja = nome ? T.j.findIndex(j => j.nome === nome) : -1;
+  if (ja >= 0) { muda(() => passo().p[t][ja] = p); return true; }
+  const b = poe(t, T.f), d = i => Math.hypot((b[i][0] - p[0]) * .65, b[i][1] - p[1]);
+  const i = T.j.map((j, k) => j.fora ? k : -1).filter(k => k >= 0).sort((x, y) => d(x) - d(y))[0];
+  if (i == null) { avisa("Já tem 11 em campo. Clique em quem vai dar o lugar."); return false; }
+  muda(() => { delete T.j[i].fora; T.j[i].nome = nome; S.passos.forEach(q => q.p[t][i] = [...p]); if (t) adv = true; });
+  return true;
 };
+const tira = (t, i) => { const j = S.times[t].j[i]; j.fora = true; j.nome = j.fn = ""; if (!t && S.bagre === i) S.bagre = -1; };
 // Quem já estava na vaga troca de lugar com quem chega.
 const escalaEm = (nome, i) => {
   const J = S.times[0].j, k = J.findIndex(j => j.nome === nome);
@@ -433,6 +443,7 @@ const ponto = e => { const m = camp.getScreenCTM().inverse(), p = new DOMPoint(e
 const poeEm = (t, i, p) => { if (t === 2) passo().b = p; else passo().p[t][i] = p; };
 const escolhe = (t, i) => {
   if (t === 2) return;
+  avulso = -1;
   if (pendente && t === 0) { const n = pendente; pendente = null; sel = { t, i }; muda(() => escalaEm(n, i)); avisa(`${n} escalado`); return; }
   sel = { t, i }; lado = t; aba = "jogador"; app.classList.add("gaveta"); pinta();
 };
@@ -448,6 +459,7 @@ camp.addEventListener("pointerdown", e => {
   const alvo = document.elementFromPoint(e.clientX, e.clientY), g = alvo?.closest?.("[data-p]"), d = alvo?.closest?.("[data-d]");
   if (fer === "apagar") { if (d) muda(() => passo().d.splice(+d.dataset.d, 1), false); return; }
   if (fer === "mover") {
+    if (!g && (pendente || avulso >= 0)) { e.preventDefault(); const p = ponto(e), n = pendente; if (!n) return void coloca(avulso, p); pendente = null; if (!coloca(0, p, n)) pendente = n; pinta(); return; }
     if (!g) { if (sel) { sel = null; pinta(aba === "jogador"); } return; }
     const [t, i] = g.dataset.p.split("-").map(Number), p = ponto(e), o = posDe(t, i);
     arr = { t, i, dx: o[0]-p[0], dy: o[1]-p[1], x: e.clientX, y: e.clientY, foi: false };
@@ -483,25 +495,25 @@ camp.addEventListener("keydown", e => {
 
 /* ---------- eventos da interface ---------- */
 const clica = (id, fn) => $(id).addEventListener("click", e => { const b = e.target.closest("button"); if (b) fn(b.dataset, b); });
-clica("fer", d => { if (d.limpa) return muda(() => passo().d = [], false); fer = d.f; pintaBarras(); pintaLance(); });
+clica("fer", d => { if (d.limpa) return muda(() => passo().d = [], false); fer = d.f; if (fer !== "mover") larga(); pintaBarras(); pintaLance(); });
 clica("corl", d => { if (d.e) linhaDe[fer] = d.e; else cor = d.c; pintaBarras(); });
 // Enquanto o seletor de cor está aberto a barra não pode ser refeita, senão ele fecha.
 $("corl").addEventListener("input", e => { if (e.target.id !== "outraCor") return; cor = outra = e.target.value; const l = e.target.parentElement; l.classList.add("on"); l.style.setProperty("--c", cor); $("corl").querySelectorAll("[data-c]").forEach(b => b.setAttribute("aria-pressed", "false")); });
 // Clicar em "outra cor" já volta pra última escolhida.
 $("corl").addEventListener("click", e => { if (e.target.id === "outraCor" && cor !== outra) e.target.dispatchEvent(new Event("input", { bubbles: true })); });
-clica("ver", d => { if (d.v === "nomes") nomes = !nomes; if (d.v === "adv") { adv = !adv; if (!adv) S.imp = false; } if (d.v === "imp") { S.imp = !S.imp; if (S.imp) adv = true; } if (d.v === "vert") { vert = !pe; emPe(); montaCampo(); } pinta(false); });
+clica("ver", d => { if (d.v === "nomes") nomes = !nomes; if (d.v === "adv") { if (!emCampo(S.times[1])) { lado = 1; adv = true; vaiPara("tatica"); return avisa("Escolha a formação do adversário ou coloque um por um."); } adv = !adv; if (!adv) S.imp = false; } if (d.v === "imp") { S.imp = !S.imp; if (S.imp) adv = true; } if (d.v === "vert") { vert = !pe; emPe(); montaCampo(); } pinta(false); });
 clica("placar", d => { const mesmo = aba === "tatica" && lado === +d.t; lado = +d.t; vaiPara("tatica", !(gaveta.matches && mesmo && app.classList.contains("gaveta"))); });
 clica("modo", d => d.larga ? larga() : d.sai ? fechaAula() : abreAula(aula + 1));
 clica("abas", d => !gaveta.matches && d.aba === aba && !app.classList.contains("foco") ? trocaFoco() : vaiPara(d.aba, !(gaveta.matches && d.aba === aba && app.classList.contains("gaveta"))));
 $("veu").onclick = $("puxa").onclick = fechaFolha;
 $("vel").onclick = () => { vel = vel === 1 ? .5 : 1; pintaLance(); };
 $("foco").onclick = trocaFoco;
-// Mantém formações e cores; tira passos, desenhos e movimentos e volta cada um pra vaga da escalação padrão. Numa aula, volta a aula ao original.
+// Esvazia tudo: jogadores, adversário, desenhos e passos. Numa aula, volta a aula ao original.
 $("reseta").onclick = () => {
   if (aula >= 0) { para(); S = montaAula(aula); at = 0; ant.length = prox.length = 0; pinta(); return avisa("Aula de volta ao começo"); }
-  pendente = null;
-  muda(() => { voltaEscalacao(); S.passos = [novoPasso(S.times[0].f, S.times[1].f)]; at = 0; });
-  avisa("Quadro e escalação resetados", () => anda(ant, prox));
+  pendente = null; avulso = -1;
+  muda(() => { S = inicial(); at = 0; sel = null; fer = "mover"; lado = 0; nomes = adv = true; lanceAb = false; if (aba === "jogador") aba = "tatica"; });
+  avisa("Campo limpo", () => anda(ant, prox));
 };
 clica("nums", d => { para(); at = +d.n; pinta(); });
 $("tocar").onclick = toca;
@@ -517,11 +529,13 @@ addEventListener("keydown", e => {
   if (e.defaultPrevented || $("dlg").open || e.target.matches?.("textarea,select,input:not([type=range],[type=color])")) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? anda(prox, ant) : anda(ant, prox); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (FERS[+e.key - 1]) { fer = FERS[+e.key - 1][0]; pintaBarras(); pintaLance(); }
+  if (FERS[+e.key - 1]) { fer = FERS[+e.key - 1][0]; if (fer !== "mover") larga(); pintaBarras(); pintaLance(); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && sel && sel.t < 2) { e.preventDefault(); tiraSel(); }
   else if (e.key === "Escape") { if (app.classList.contains("gaveta") && gaveta.matches) fechaFolha(); fer = "mover"; larga(); pintaBarras(); pintaLance(); }
   else if (e.key.toLowerCase() === "f" && !gaveta.matches) trocaFoco();
   else if (e.key === " " && !e.target.closest?.("button,a,summary,[type=color]")) { e.preventDefault(); toca(); }
 });
+const tiraSel = () => { const { t, i } = sel, n = S.times[t].j[i].nome; muda(() => { tira(t, i); sel = null; }); avisa(`${n || "Jogador"} fora do campo`, () => anda(ant, prox)); };
 const reposiciona = (q, h, bu) => { // desloca o time preservando o que foi mexido à mão
   const s = q.s[lado], b = forma(S.times[lado].f).slots;
   q.p[lado] = q.p[lado].map((p, i) => { const [x, y] = mundo(lado, p), a = ajuste(b[i], i, s.h, s.bu), n = ajuste(b[i], i, h, bu); return mundo(lado, [x+n[0]-a[0], y+n[1]-a[1]]).map(v => r1(lim(v, 1, 99))); });
@@ -535,7 +549,7 @@ clica("painel", d => {
   else if (d.acha) { const i = S.times[0].j.findIndex(j => j.nome === d.acha); if (i < 0) { pendente = d.acha; fer = "mover"; aba = "elenco"; pintaPainel(); pintaBarras(); } else { sel = { t: 0, i }; pinta(); } }
   else if (d.poe) muda(() => { const j = S.times[0].j[sel.i]; if (j.nome === d.poe) j.nome = ""; else escalaEm(d.poe, sel.i); });
   else if (d.a === "espelha") muda(() => S.passos.forEach(q => { const f = p => { p[0] = r1(100 - p[0]); }; q.p.forEach(t => t.forEach(f)); f(q.b); q.d.forEach(x => x.p.forEach(f)); }), false);
-  else if (d.form) { app.classList.remove("gaveta"); muda(() => { trocaForma(lado, d.form); S.passos.forEach(q => q.p[lado] = poe(lado, d.form, q.s[lado].h, q.s[lado].bu)); }); if (S.passos.length > 1) avisa("Formação trocada. Os movimentos desse time no lance foram zerados.", () => anda(ant, prox)); else if (gaveta.matches) avisa(`${lado ? "Adversário" : CLUBE.nome} no ${d.form}`); }
+  else if (d.form) { app.classList.remove("gaveta"); avulso = -1; if (lado) adv = true; const antes = emCampo(S.times[lado]); muda(() => { trocaForma(lado, d.form); S.passos.forEach(q => q.p[lado] = poe(lado, d.form, q.s[lado].h, q.s[lado].bu)); }); if (S.passos.length > 1 && antes) avisa("Formação trocada. Os movimentos desse time no lance foram zerados.", () => anda(ant, prox)); else if (gaveta.matches) avisa(`${lado ? "Adversário" : CLUBE.nome} no ${d.form}`); }
   else if (d.abo) muda(() => reposiciona(passo(), +d.abo, s.bu));
   else if (d.bu) muda(() => reposiciona(passo(), s.h, d.bu));
   else if (d.kit) muda(() => S.times[lado].cor = d.kit);
@@ -543,11 +557,15 @@ clica("painel", d => {
   else if (d.aula) abreAula(+d.aula);
   else if (d.ctrl) { ctrl = +d.ctrl; pintaPainel(); }
   else if (d.m) { if (aula >= 0) fechaAula(); pendente = pendente === d.m ? null : d.m; fer = "mover"; if (pendente) app.classList.remove("gaveta"); pinta(); }
+  else if (d.a === "avulso") { avulso = avulso === lado ? -1 : lado; pendente = null; fer = "mover"; if (avulso === 1) adv = true; if (avulso >= 0) app.classList.remove("gaveta"); pinta(); }
+  else if (d.a === "esvazia") { avulso = -1; muda(() => S.times[lado].j.forEach((_, i) => tira(lado, i))); }
+  else if (d.a === "tira") tiraSel();
+  else if (d.a === "usaPadrao") { if (aula >= 0) fechaAula(); muda(usaPadrao); avisa("Escalação salva em campo", () => anda(ant, prox)); }
   else if (d.a === "arruma") muda(() => passo().p[lado] = poe(lado, S.times[lado].f, s.h, s.bu));
   else if (d.a === "bagre") muda(() => S.bagre = S.bagre === sel.i ? -1 : sel.i);
   else if (d.a === "volta") fechaAula();
   else if (d.a === "escala") { if (aula >= 0) fechaAula(); muda(escala); avisa("Time escalado pelos que mais jogaram"); }
-  else if (d.a === "padrao") { if (aula >= 0) fechaAula(); guardaPadrao(); pinta(); avisa("Escalação padrão salva. O Resetar volta pra ela."); }
+  else if (d.a === "padrao") { if (aula >= 0) fechaAula(); if (!emCampo(S.times[0])) return avisa("Coloque alguém em campo antes de salvar."); guardaPadrao(); pinta(); avisa("Escalação salva"); }
   else if (d.a === "limpaN") muda(() => S.times[0].j.forEach(j => j.nome = ""));
   else if (d.a === "importa") { let l = []; try { l = leElenco($("cola").value); } catch {} if (!l.length) return avisa("Não achei nenhum nome. Cole a página inteira ou um nome por linha."); elenco = completa(l); guarda("elenco", elenco); guarda("elencoData", new Date().toLocaleDateString("pt-BR")); $("cola").value = ""; pinta(); avisa(`${l.length} no elenco`); }
 });
@@ -564,7 +582,7 @@ $("painel").addEventListener("change", e => {
 let salvos = le("salvos") || [];
 let apagado = null;
 const nomeLivre = () => { let n = 1; while (salvos.some(q => q.nome === `Quadro ${n}`)) n++; return `Quadro ${n}`; };
-const pintaSalvos = () => $("salvos").innerHTML = (apagado ? `<li class="apag" role="status"><span>${esc(apagado.nome)} apagado</span><button class="pil" data-vt="1">Desfazer</button></li>` : "") + salvos.map((q, i) => `<li><button class="it" data-ab="${i}"><b>${esc(q.nome)}</b><span>${esc(q.S?.times?.[0]?.f)} contra ${esc(q.S?.times?.[1]?.f)}</span></button><button class="ico" data-rm="${i}" aria-label="Apagar ${esc(q.nome)}">${I.lixo}</button></li>`).join("");
+const pintaSalvos = () => $("salvos").innerHTML = (apagado ? `<li class="apag" role="status"><span>${esc(apagado.nome)} apagado</span><button class="pil" data-vt="1">Desfazer</button></li>` : "") + salvos.map((q, i) => `<li><button class="it" data-ab="${i}"><b>${esc(q.nome)}</b><span>${[0, 1].map(k => { try { return esc(rotulo(q.S.times[k])); } catch { return ""; } }).join(" contra ")}</span></button><button class="ico" data-rm="${i}" aria-label="Apagar ${esc(q.nome)}">${I.lixo}</button></li>`).join("");
 const abre = s => { if (aula >= 0) fechaAula(); if (s.imp) adv = true; muda(() => { S = s; at = 0; sel = null; }); mostraLance(s.passos.length > 1); $("dlg").close(); };
 $("abreSalvos").onclick = () => { apagado = null; para(); pinta(false); pintaSalvos(); $("dlg").showModal(); };
 $("fecha").onclick = () => $("dlg").close();
@@ -597,13 +615,14 @@ const inicia = d => {
   const base = leElenco(JSON.stringify(CLUBE)), e = le("elenco");
   elenco = Array.isArray(e) && e.length ? completa(e) : base;
   try { const q = le("padrao"); if (q) padrao = limpa(q); } catch {}
-  // Abre sempre limpo, na escalação padrão. Só fica guardado o que a pessoa salvou: quadros, escalação, elenco e aulas vistas.
-  if (padrao) S = clone(padrao); else escala();
+  // Abre sempre com o campo vazio. Só fica guardado o que a pessoa salvou: quadros, escalação, elenco e aulas vistas.
   for (const k of ["atual", "semente", "vert", "lance", "recolhido", "traco", "tv"]) try { localStorage.removeItem("bagre-" + k); } catch {}
   try { if (d?.S) { S = limpa(d.S); at = lim(d.at || 0, 0, S.passos.length - 1); } } catch {}
   recolhe(false); emPe();
   montaCampo(); pinta(); tamanho.observe(quadro);
 };
+// Voltar pra página pelo botão do navegador também conta como abrir de novo.
+addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 const quente = window.claude?.hot;
 quente?.snapshot?.(() => reserva ? { S: reserva.S, at: reserva.at } : { S, at });
 quente?.ready ? quente.ready(inicia) : inicia(quente?.data);
