@@ -8,12 +8,12 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,400..900&family=Familjen+Grotesk:wght@400..700&display=swap">
-<link rel="stylesheet" href="estilo.css?v=31e05bb9">
+<link rel="stylesheet" href="estilo.css?v=51a40689">
 </head>
 <body>
 <div class="app" id="app">
 <header>
-  <h1>AULÃO DO BAGRE</h1>
+  <h1 aria-label="Aulão do Bagre"><span>AULÃO</span><span>DO BAGRE</span></h1>
   <div class="placar" id="placar" role="group" aria-label="Formação dos times"></div>
   <div class="ver" id="ver" role="group" aria-label="O que mostrar"></div>
   <div class="hist">
@@ -25,11 +25,11 @@
 </header>
 <main class="palco" id="palco">
   <div class="faixa"><div id="modo"></div></div>
-  <div class="quadro" id="quadro"><svg id="campo" role="group" aria-label="Campo com os dois times. Use Tab para escolher um jogador e as setas para mover."></svg></div>
+  <div class="quadro" id="quadro"><svg id="chao" aria-hidden="true"></svg><svg id="campo" role="group" aria-label="Campo com os dois times. Use Tab para escolher um jogador e as setas para mover."></svg></div>
   <div class="barra"><div class="fer" id="fer" role="group" aria-label="Ferramentas"></div><div class="fer" id="corl" role="group" aria-label="Linha e cor do desenho"></div><button id="abreLance" aria-controls="lance"></button></div>
   <div class="lance" id="lance">
     <button class="tocar" id="tocar" aria-label="Assistir ao lance"></button>
-    <textarea id="leg" rows="1" aria-label="Explicação deste passo" placeholder="Explique este passo pro bagre"></textarea>
+    <div class="legenda" id="legenda"><div id="qual"></div><textarea id="leg" rows="1" aria-label="Explicação deste passo" placeholder="Explique este passo pro bagre"></textarea></div>
     <div class="passos"><div id="nums"></div>
       <button id="maisP" title="Novo passo" aria-label="Novo passo a partir deste"></button>
       <button id="menosP" title="Apagar este passo" aria-label="Apagar este passo"></button>
@@ -54,6 +54,6 @@
 </dialog>
 <div id="aviso" role="status"></div>
 <script src="dados.js?v=4d1f149a"></script>
-<script src="app.js?v=446d7474"></script>
+<script src="app.js?v=c553f3ee"></script>
 </body>
 </html>

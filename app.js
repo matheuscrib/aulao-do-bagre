@@ -8,7 +8,9 @@ const forma = n => FORMACOES.find(f => f.nome === n) || FORMACOES[0];
 const semMov = matchMedia("(prefers-reduced-motion: reduce)");
 const KITS = ["#1668dc","#d8332f","#ffffff","#17191c","#7a2fc4","#f07d13","#0aa5a0","#e0468c"];
 const TINTAS = [["#ffffff","branco"],["#ffd21f","amarelo"],["#ff9a2e","laranja"],["#ff4438","vermelho"],["#ff6fb5","rosa"],["#b46bff","roxo"],["#2f7bff","azul"],["#38e1ff","ciano"],["#c8ff3d","limão"],["#a86a3a","marrom"],["#17191c","preto"]];
-const tinta = c => { const n = parseInt(c.slice(1), 16); return (n>>16)*.3 + (n>>8&255)*.59 + (n&255)*.11 > 165 ? "#0c2117" : "#ffffff"; };
+// Texto sobre a cor do uniforme: branco ou tinta escura, o que tiver mais contraste.
+const luz = c => { const n = parseInt(c.slice(1), 16), f = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return .2126*f(n>>16) + .7152*f(n>>8&255) + .0722*f(n&255); };
+const tinta = c => { const l = luz(c), e = luz("#0c2117"); return (l + .05) / (e + .05) > 1.05 / (l + .05) ? "#0c2117" : "#ffffff"; };
 
 /* ---------- estado ---------- */
 // Cada passo guarda posições em coordenadas do campo: a[0] = nosso time, a[1] = eles.
@@ -46,7 +48,7 @@ const I = Object.fromEntries(Object.entries({
   tatica: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.6"/>', jogador: '<path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0z"/>', aulas: '<path d="M2 9l10-5 10 5-10 5zM6 11.500v5c3 3 9 3 12 0v-5M22 9v6"/>', elenco: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.300.8 3.500 2.700 3.500 5.500"/>', dic: '<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/>',
 }).map(([k, v]) => [k, `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${v}</svg>`]));
 const ant = [], prox = [];
-let tocando = null, vista = null;
+let tocando = null, vista = null, desl = null, pausa = null;
 const passo = () => S.passos[at];
 
 const guarda = (k, v) => { try { localStorage.setItem("bagre-" + k, JSON.stringify(v)); } catch {} };
@@ -55,7 +57,7 @@ const marca = () => { if ($("aviso").firstElementChild) $("aviso").textContent =
 const muda = (fn, tudo = true) => { para(); marca(); fn(); pinta(tudo); };
 const anda = (de, pra) => { if (!de.length) return; para(); pra.push(JSON.stringify({ S, at })); const o = JSON.parse(de.pop()); S = o.S; at = o.at; pinta(); };
 let tAviso; const avisa = (m, desfaz) => {
-  const a = $("aviso"); ($("dlg").open ? $("dlg") : document.body).append(a); a.textContent = m; clearTimeout(tAviso);   // janela aberta cobre tudo que está fora dela
+  const a = $("aviso"); ($("dlg").open ? $("dlg") : $("quadro")).append(a); a.textContent = m; clearTimeout(tAviso);   // janela aberta cobre tudo que está fora dela
   if (desfaz) { const b = document.createElement("button"); b.textContent = "Desfazer"; b.onclick = () => { a.textContent = ""; desfaz(); }; a.append(b); }
   tAviso = setTimeout(() => a.textContent = "", desfaz ? 7000 : 3200);
 };
@@ -79,7 +81,7 @@ const decodifica = c => limpa(JSON.parse(new TextDecoder().decode(Uint8Array.fro
 
 /* ---------- campo ---------- */
 // O campo é desenhado ponto a ponto por xy(), então a vista de TV é projeção de verdade, não um truque de CSS.
-let pe = false, W = 0, H = 0, escTela = 1, altTela = 600;
+let larguraJ = 0, emPeAuto = false, pe = false, W = 0, H = 0, escTela = 1, altTela = 600;
 const M = 36, C = 1050, L = 680, K = .5;
 let incl = 1.2;                                  // inclinação da vista TV, ajustada ao espaço da tela
 const HOR = () => -incl * H, topoTv = () => HOR() + (H - HOR()) / (1 + K);
@@ -109,13 +111,27 @@ const gramado = () => {
   const w = 'fill="none" stroke="#fff" stroke-opacity=".88" stroke-width="2.8" stroke-linejoin="round"', x0 = -M/L*100, y0 = -M/C*100, x1 = 100-x0, y1 = 100-y0;
   const cantos = [[0,0],[W,0],[W,H],[0,H]].map(proj), pl = cantos.map(p => p.map(n1)).join("L"), G = `M${pl}Z`;
   const ponto = p => { const [x, y] = xy(p); return `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="4.5" ry="3.2" fill="#fff"/>`; };
-  const cor = t => { const a = S.times[t].cor, n = parseInt(a.slice(1), 16), f = (k, m) => Math.round(lim(k * m + (m > 1 ? 22 : 0), 0, 255)), q = m => `rgb(${f(n>>16,m)},${f(n>>8&255,m)},${f(n&255,m)})`; return `<radialGradient id="kit${t}" cx=".38" cy=".25" r=".9"><stop offset="0" stop-color="${q(1.18)}"/><stop offset=".55" stop-color="${a}"/><stop offset="1" stop-color="${q(.66)}"/></radialGradient>`; };
-  let s = `<defs>${cor(0)}${cor(1)}<pattern id="grama" width="220" height="220" patternUnits="userSpaceOnUse"><image href="${grama}" width="220" height="220"/></pattern><clipPath id="corte"><path d="${G}"/></clipPath>
-  <radialGradient id="luz" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#e8ffb8" stop-opacity=".2"/><stop offset=".5" stop-color="#8fd07a" stop-opacity=".03"/><stop offset="1" stop-color="#010d04" stop-opacity=".62"/></radialGradient></defs>`;
+  const clube = esc(CLUBE.nome || "Clube"), P = q => q.map(n1).join(" ");
+  // Placas de publicidade atrás do lado mais longe, na cor do uniforme.
+  const placas = () => {
+    const h = 31, b = pe ? 100 + 13/C*100 : -11/L*100, de = pe ? -3 : -2, ate = pe ? 103 : 102, N = pe ? 3 : 5, k = S.times[0].cor, em = v => xy(pe ? [v, b] : [b, v]), alt = h * zoom(pe ? [50, b] : [b, 50]); let o = "";
+    for (let i = 0; i < N; i++) {
+      const [ax, y] = em(de + (ate - de) * i / N), [bx] = em(de + (ate - de) * (i + 1) / N), nosso = i % 2 === 0;
+      o += `<path d="M${P([ax, y])}L${P([ax, y-alt])}L${P([bx, y-alt])}L${P([bx, y])}Z" fill="${nosso ? k : "#0c1110"}"/><text x="${n1((ax+bx)/2)}" y="${n1(y-alt*.29)}" text-anchor="middle" font-size="${n1(alt*.6)}" font-weight="900" textLength="${n1(Math.min((bx-ax)*.8, alt*(nosso ? .52*clube.length : 6.2)))}" lengthAdjust="spacingAndGlyphs" fill="${nosso ? tinta(k) : "#ccf24d"}">${pe && i === 1 ? "" : nosso ? clube : "AULÃO DO BAGRE"}</text>`;   // em pé, o gol fica na frente da placa do meio
+    }
+    const [x0, y] = em(de), [x1] = em(ate);
+    return `<g aria-hidden="true"><path d="M${P([x0, y+3])}H${n1(x1)}" stroke="#000" stroke-opacity=".4" stroke-width="6"/>${o}<path d="M${P([x0, y-alt])}H${n1(x1)}" stroke="#fff" stroke-opacity=".45" stroke-width="1.2"/></g>`;
+  };
+  const refletor = (x, y, r) => { const [cx, cy] = xy([x, y]); return `<ellipse cx="${n1(cx)}" cy="${n1(cy)}" rx="${r}" ry="${n1(r*.52)}" fill="url(#facho)"/>`; };
+  let s = `<defs><pattern id="grama" width="220" height="220" patternUnits="userSpaceOnUse"><image href="${grama}" width="220" height="220"/></pattern><clipPath id="corte"><path d="${G}"/></clipPath>
+  <radialGradient id="luz" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#e8ffb8" stop-opacity=".2"/><stop offset=".5" stop-color="#8fd07a" stop-opacity=".03"/><stop offset="1" stop-color="#010d04" stop-opacity=".56"/></radialGradient><radialGradient id="facho"><stop offset="0" stop-color="#f4ffd6" stop-opacity=".2"/><stop offset="1" stop-color="#f4ffd6" stop-opacity="0"/></radialGradient><radialGradient id="chaoS"><stop offset=".55" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`;
+  s += `<ellipse cx="${W/2}" cy="${n1(cantos[2][1]+8)}" rx="${n1(W*.56)}" ry="34" fill="url(#chaoS)"/>`;
   s += `<path d="M${cantos[3].map(n1)}L${cantos[2].map(n1)}l-5 24L${n1(cantos[3][0]+5)} ${n1(cantos[3][1]+24)}Z" fill="#2c2013"/><path d="M${cantos[3].map(n1)}L${cantos[2].map(n1)}l-2 8L${n1(cantos[3][0]+2)} ${n1(cantos[3][1]+8)}Z" fill="#174a22"/>`;
-  s += `<g clip-path="url(#corte)"><path d="${G}" fill="#1e6c34"/>`;
-  for (let i = -1; i < 15; i += 2) s += ret(x0, Math.max(y0, i*100/14), x1, Math.min(y1, (i+1)*100/14), 'fill="#2c8542"');
-  s += `<path d="${G}" fill="url(#grama)"/><path d="${G}" fill="url(#luz)"/></g>` + ret(0, 0, 100, 100, w) + linha([[0,50],[100,50]], w, "") + arco(50, 50, 9.15, 0, 2*Math.PI, w, "Z") + ponto([50,50]);
+  s += `<g clip-path="url(#corte)"><path d="${G}" fill="#1d7036"/>`;
+  for (let i = -1; i < 15; i += 2) s += ret(x0, Math.max(y0, i*100/14), x1, Math.min(y1, (i+1)*100/14), 'fill="#2f9147"');
+  for (let i = 0; i < 8; i += 2) s += ret(Math.max(x0, i ? i*12.5 : x0), y0, (i+1)*12.5, y1, 'fill="#eaffc8" fill-opacity=".045"');   // corte cruzado da grama
+  s += [[22,16],[22,84],[78,50]].map(([x, y]) => refletor(x, y, pe ? 210 : 300)).join("");
+  s += `<path d="${G}" fill="url(#grama)"/><path d="${G}" fill="url(#luz)"/></g>` + placas() + ret(0, 0, 100, 100, w) + linha([[0,50],[100,50]], w, "") + arco(50, 50, 9.15, 0, 2*Math.PI, w, "Z") + ponto([50,50]);
   for (const k of [0, 1]) {
     const Y = y => k ? 100 - y : y, a = mx(20.15), b = mx(9.15), g = Math.acos(5.5/9.15), vira = k ? Math.PI : 0;
     s += ret(50-a, Y(0), 50+a, Y(my(16.5)), w) + ret(50-b, Y(0), 50+b, Y(my(5.5)), w) + ponto([50, Y(my(11))]) + arco(50, Y(my(11)), 9.15, vira - g, vira + g, w);
@@ -124,33 +140,41 @@ const gramado = () => {
   }
   return s;
 };
+const perto = (a, b) => { const q = c => { const n = parseInt(c.slice(1), 16); return [n>>16, n>>8&255, n&255]; }, [x, y] = [q(a), q(b)]; return Math.hypot(x[0]-y[0], x[1]-y[1], x[2]-y[2]) < 110; };
+const corGol = t => { const l = ["#ff8f1f","#ea4c9d","#8b4dff","#19b8b0"].filter(c => !S.times.some(T => perto(c, T.cor))); return l[t] || l[0]; };
+const corDe = (t, i) => i ? S.times[t].cor : corGol(t);
+const uniformes = () => {
+  const g = (id, a) => { const n = parseInt(a.slice(1), 16), f = (k, m) => Math.round(lim(k * m + (m > 1 ? 24 : 0), 0, 255)), q = m => `rgb(${f(n>>16,m)},${f(n>>8&255,m)},${f(n&255,m)})`; return `<linearGradient id="${id}" x1=".2" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${q(1.2)}"/><stop offset=".5" stop-color="${a}"/><stop offset="1" stop-color="${q(.62)}"/></linearGradient>`; };
+  return `<defs>${[0,1].map(t => g("kit"+t, S.times[t].cor) + g("gk"+t, corGol(t))).join("")}<linearGradient id="aro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c3ccc7"/></linearGradient></defs>`;
+};
 const suave = p => { let d = `M${p[0].map(n1)}`; if (p.length === 2) return d + `L${p[1].map(n1)}`; for (let i = 1; i < p.length - 1; i++) { const f = i === p.length - 2 ? p[i+1] : [(p[i][0]+p[i+1][0])/2, (p[i][1]+p[i+1][1])/2]; d += `Q${p[i].map(n1)} ${f.map(n1)}`; } return d; };
-const svgDes = (d, i) => {
+const svgDes = (d, i, traca) => {
   const p = d.p.map(xy), c = d.c, gr = lim(1 / escTela, 1, 2), ponto = d.e ? d.e === "ponto" : ["corrida","zona"].includes(d.k); let s;   // desenho antigo não guarda o tipo de linha
   if (d.k === "zona") { const [a, b] = [d.p[0], d.p[d.p.length-1]]; s = ret(a[0], a[1], b[0], b[1], `fill="${c}" fill-opacity=".22" stroke="${c}" stroke-width="${3*gr}" ${ponto ? `stroke-dasharray="${2*gr} ${8*gr}"` : ""} stroke-linecap="round" stroke-linejoin="round"`); }
   else {
     const e = p[p.length-1]; let q = p[0]; for (let k = p.length-2; k >= 0; k--) { q = p[k]; if (Math.hypot(e[0]-q[0], e[1]-q[1]) > 14) break; }
     const g = Math.atan2(e[1]-q[1], e[0]-q[0]), z = 17 * gr, w = 4.5 * gr, h = k => [e[0]-z*Math.cos(g+k), e[1]-z*Math.sin(g+k)].map(n1), D = suave(p), dash = ponto ? `stroke-dasharray=".1 ${10*gr}"` : "", pt = d.k === "caneta" ? "" : `<path d="M${h(.55)}L${e.map(n1)}L${h(-.55)}"/>`;
     const gg = (cor, lw, o, y) => `<g fill="none" stroke="${cor}" stroke-opacity="${o}" stroke-width="${lw}" stroke-linecap="round" stroke-linejoin="round" ${y ? `transform="translate(0 ${y})"` : ""}><path d="${D}" ${dash}/>${pt}</g>`;
-    s = `<path d="${D}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="${30*gr}" pointer-events="stroke"/>` + gg("#04140a", w, .4, 3) + gg(c, w, 1);
+    const m = traca ? `<mask id="traca${i}" maskUnits="userSpaceOnUse" x="-200" y="-400" width="${W+400}" height="${H+800}"><path class="traca" style="--i:${i}" d="${D}" pathLength="1" fill="none" stroke="#fff" stroke-width="${n1(z*2.6)}" stroke-linecap="round"/></mask>` : "";
+    s = `<path d="${D}" fill="none" stroke="#000" stroke-opacity="0" stroke-width="${30*gr}" pointer-events="stroke"/>${m}<g ${m ? `mask="url(#traca${i})"` : ""}>` + gg("#04140a", w, .4, 3) + gg(c, w, 1) + "</g>";
   }
-  return `<g data-d="${i}">${s}</g>`;
+  return `<g data-d="${i}"${traca && d.k === "zona" ? ` class="surge" style="--i:${i}"` : ""}>${s}</g>`;
 };
 const posDe = (t, i) => t === 2 ? (vista || passo()).b : (vista || passo()).p[t][i];
 const lugar = (t, i) => { const p = posDe(t, i); return `translate(${xy(p).map(n1).join(" ")}) scale(${Math.sqrt(zoom(p)).toFixed(3)})`; };
 const svgJog = (t, i) => {
-  const T = S.times[t], j = T.j[i], r = R(), bg = t === 0 && S.bagre === i, tc = tinta(T.cor);
+  const T = S.times[t], j = T.j[i], r = R(), bg = t === 0 && S.bagre === i, tc = tinta(corDe(t, i));
   const marcado = sel && sel.t === t && sel.i === i, hl = t === 0 && passo().hl.includes(i);
-  const w = (a, b, c, d) => `M${a*r} ${b*r}Q${(a+c)/2*r} ${(b-.05)*r} ${c*r} ${d*r}`;
+  const gk = !i, w = (a, b, c, d) => `M${a*r} ${b*r}Q${(a+c)/2*r} ${(b-.05)*r} ${c*r} ${d*r}`;
   return `<g data-p="${t}-${i}" tabindex="0" role="button" aria-label="${t ? "Adversário" : "Nosso"} ${j.n}, ${esc(j.nome || POSICOES[j.pos][0])}${bg ? ", o bagre" : ""}" transform="${lugar(t, i)}">
-  <circle r="${r*1.4}" fill="#000" fill-opacity="0"/>${hl ? `<circle r="${r*1.65}" fill="#ffd21f" fill-opacity=".28" stroke="#ffd21f" stroke-width="2.5"/>` : ""}
-  <ellipse cx="2" cy="${r*.42}" rx="${r*1.12}" ry="${r*.92}" fill="#010f05" fill-opacity=".5"/><circle class="anel" r="${r+5.5}" fill="none" stroke="#fff" stroke-width="3" stroke-opacity="${marcado ? 1 : 0}"/>
+  <circle r="${r*1.4}" fill="#000" fill-opacity="0"/>${hl ? `<circle r="${r*1.65}" fill="#ffd21f" fill-opacity=".3" stroke="#ffd21f" stroke-width="3"/>${revela ? `<circle class="eco" r="${r*1.65}" fill="none" stroke="#ffd21f" stroke-width="4"/>` : ""}` : ""}
+  <ellipse cx="${n1(r*.1)}" cy="${n1(r*.5)}" rx="${n1(r*1.1)}" ry="${n1(r*.9)}" fill="#010f05" fill-opacity=".48"/><circle class="anel" r="${r+5.5}" fill="none" stroke="#fff" stroke-width="3" stroke-opacity="${marcado ? 1 : 0}"/>
   ${bg ? `<path d="${w(.8,.05,1.75,-.45)}${w(-.8,.05,-1.75,-.45)}${w(.75,.45,1.6,.75)}${w(-.75,.45,-1.6,.75)}" fill="none" stroke="#ffd21f" stroke-width="${r*.15}" stroke-linecap="round"/>` : ""}
-  <circle r="${r}" fill="${bg ? "#ffd21f" : "#fff"}"/><circle r="${r*.88}" fill="url(#kit${t})"/>
-  <text y="${r*.36}" text-anchor="middle" font-size="${r*1.02}" font-weight="800" fill="${tc}">${j.n}</text></g>`;
+  <circle r="${r}" fill="${bg ? "#ffd21f" : "url(#aro)"}"/><circle r="${n1(r*.87)}" fill="url(#${gk ? "gk" : "kit"}${t})"/><path d="M${n1(-r*.62)} ${n1(-r*.42)}A${n1(r*.75)} ${n1(r*.75)} 0 0 1 ${n1(r*.62)} ${n1(-r*.42)}Q0 ${n1(-r*.72)} ${n1(-r*.62)} ${n1(-r*.42)}Z" fill="#fff" fill-opacity=".34"/>
+  <text y="${n1(r*.37)}" text-anchor="middle" font-size="${n1(r*1.06)}" font-weight="850" fill="${tc}">${j.n}</text></g>`;
 };
 const svgBola = () => { const r = R() * .56; let s = ""; for (let k = 0; k < 5; k++) { const a = -Math.PI/2 + k*Math.PI*2/5; s += `<circle cx="${n1(Math.cos(a)*r*.82)}" cy="${n1(Math.sin(a)*r*.82)}" r="${r*.2}" fill="#17191c"/>`; }
-  return `<g data-p="2-0" tabindex="0" role="button" aria-label="Bola" transform="${lugar(2, 0)}"><circle r="${r*1.8}" fill="#000" fill-opacity="0"/><ellipse cx="2" cy="${r*.5}" rx="${r*1.1}" ry="${r*.9}" fill="#010f05" fill-opacity=".55"/><circle class="anel" r="${r+4}" fill="none" stroke="#fff" stroke-width="3" stroke-opacity="0"/><circle r="${r}" fill="#fff"/><circle r="${r*.36}" fill="#17191c"/>${s}</g>`; };
+  return `<g data-p="2-0" tabindex="0" role="button" aria-label="Bola" transform="${lugar(2, 0)}"><circle r="${r*1.8}" fill="#000" fill-opacity="0"/><ellipse cx="2" cy="${r*.5}" rx="${r*1.1}" ry="${r*.9}" fill="#010f05" fill-opacity=".55"/><g class="alto"><circle class="anel" r="${r+4}" fill="none" stroke="#fff" stroke-width="3" stroke-opacity="0"/><circle r="${r}" fill="#fff"/><circle r="${r*.36}" fill="#17191c"/>${s}</g></g>`; };
 // Linha de impedimento do nosso ataque: penúltimo deles, a bola ou o meio-campo, o que estiver mais avançado.
 const svgImp = () => {
   $("gFora").innerHTML = ""; fora = []; if (!S.imp || !adv) return "";
@@ -163,12 +187,15 @@ const svgImp = () => {
 const camp = $("campo"), quadro = $("quadro");
 const montaCampo = () => {
   const w = quadro.clientWidth || 1000, h = quadro.clientHeight || 640;
-  pe = vert ?? w / h < .95; W = (pe ? L : C) + 2*M; H = (pe ? C : L) + 2*M;
+  // A orientação é decidida pela janela, nunca pelo espaço que sobrou: abrir o passo a passo não pode virar o campo.
+  if (larguraJ !== innerWidth) { larguraJ = innerWidth; emPeAuto = gaveta.matches && innerWidth / innerHeight < .52; }
+  pe = vert ?? emPeAuto; W = (pe ? L : C) + 2*M; H = (pe ? C : L) + 2*M;
   incl = 3 * lim((W * h / w - (pe ? 82 : 58)) / H, pe ? .56 : .62, .9) - 1;
   const sobra = pe ? 46 : 22, v = [0, topoTv() - sobra, W, H - topoTv() + sobra + 28];
   escTela = Math.min(w / v[2], h / v[3]); altTela = v[3] * escTela;
-  elNome = {}; camp.setAttribute("viewBox", v.map(n1).join(" "));
-  camp.innerHTML = `<g>${gramado()}</g><g id="gImp"></g><g id="gDes"></g><g id="gJog"></g><g id="gNom" aria-hidden="true"></g><g id="gFora" pointer-events="none"></g><g id="gNovo" pointer-events="none"></g>`;
+  elNome = {}; for (const e of [camp, $("chao")]) e.setAttribute("viewBox", v.map(n1).join(" "));
+  $("chao").innerHTML = gramado(); app.style.setProperty("--nos", S.times[0].cor); app.style.setProperty("--nosT", tinta(S.times[0].cor)); app.style.setProperty("--nosE", tinta(S.times[0].cor) === "#ffffff" ? "16%" : "0%"); if (tocando) tocando.pts = [];
+  camp.innerHTML = `${uniformes()}<g id="gImp"></g><g id="gDes"></g><g id="gRas" pointer-events="none"></g><g id="gJog"></g><g id="gNom" aria-hidden="true"></g><g id="gFora" pointer-events="none"></g><g id="gNovo" pointer-events="none"></g>`;
 };
 // Em pé no computador, as barras vão pros lados e o campo usa a altura toda.
 const emPe = () => $("palco").classList.toggle("vertical", vert === true);
@@ -246,16 +273,16 @@ const pintaNomes = () => {
   for (const id in elNome) if (!vivos.has(id)) { elNome[id].remove(); delete elNome[id]; }
 };
 document.fonts?.addEventListener("loadingdone", () => { medidas.clear(); if ($("gNom") && !arr && !vista) pintaNomes(); });
-let corAnt = "";
+let corAnt = "", revela = false;   // revela: o passo acabou de chegar, então as setas se desenham e o destaque pisca
 const pintaCampo = () => {
   const cs = S.times.map(t => t.cor).join(); if (cs !== corAnt) { corAnt = cs; montaCampo(); }
   const f = camp.contains(document.activeElement) && document.activeElement.dataset?.p;
-  $("gDes").innerHTML = vista ? "" : passo().d.map(svgDes).join(""); $("gImp").innerHTML = svgImp();
+  $("gDes").style.opacity = vista?.u ? lim(1 - vista.u*2.4, 0, 1) : ""; $("gRas").innerHTML = ""; $("gDes").innerHTML = passo().d.map((d, i) => svgDes(d, i, revela)).join(""); $("gImp").innerHTML = svgImp();
   $("gJog").innerHTML = ordemJog().map(p => svgJog(...p)).join("") + svgBola();
-  pintaNomes();
+  if (!desl) $("gNom").classList.remove("espera"); ergue(); pintaNomes(); revela = false;
   if (f) camp.querySelector(`#gJog [data-p="${f}"]`)?.focus({ preventScroll: true });
 };
-const moveDom = () => { for (const g of $("gJog").children) g.setAttribute("transform", lugar(...g.dataset.p.split("-").map(Number))); $("gImp").innerHTML = svgImp(); pintaNomes(); };
+const moveDom = () => { for (const g of $("gJog").children) g.setAttribute("transform", lugar(...g.dataset.p.split("-").map(Number))); $("gImp").innerHTML = svgImp(); if (!desl?.entra) pintaNomes(); };
 
 /* ---------- barras ---------- */
 const FERS = [["mover","Mover",'<path d="M5 3l14 8-6 2-3 6z"/>'],["passe","Passe",'<path d="M4 20 20 4M11 4h9v9"/>'],["corrida","Corrida",'<path d="M4 20c2-9 6-13 15-14" stroke-dasharray="1 5"/><path d="m14 2 6 4-5 5"/>'],["caneta","Caneta",'<path d="M4 20l1-5L16 4l4 4L9 19z"/>'],["zona","Área",'<rect x="4" y="5" width="16" height="14" rx="3" stroke-dasharray="3 4"/>'],["apagar","Apagar",'<path d="M9 20 3 14 14 3l7 7-10 10zM8 9l7 7"/>']];
@@ -267,33 +294,41 @@ const pintaBarras = () => {
   const deCasa = TINTAS.some(([c]) => c === cor), tipo = linhaDe[fer], tr = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke-width="3" ${d}/></svg>`;
   $("corl").innerHTML = `<div class="tipo">${[["cheia","Linha cheia",""],["ponto","Linha pontilhada",'stroke-dasharray=".1 6"']].map(([k, n, d]) => `<button data-e="${k}" aria-pressed="${tipo === k}" aria-label="${n}" title="${n}">${tr(d)}</button>`).join("")}</div>
   <div class="tintas">${TINTAS.map(([c, n]) => `<button class="cor" data-c="${c}" aria-pressed="${cor === c}" aria-label="Desenhar em ${n}" title="${n[0].toUpperCase() + n.slice(1)}" style="--c:${c}"><i></i></button>`).join("")}<label class="cor outra${deCasa ? "" : " on"}" title="Outra cor"${deCasa ? "" : ` style="--c:${cor}"`}><i></i><input type="color" id="outraCor" value="${outra}" aria-label="Outra cor"></label></div>`;
-  $("ver").innerHTML = `<button class="vira" data-v="vert" aria-label="Virar pra ${pe ? "horizontal" : "vertical"}" title="Virar pra ${pe ? "horizontal" : "vertical"}">${pe ? I.horiz : I.vert}<span>Virar<span class="t"> pra ${pe ? "horizontal" : "vertical"}</span></span></button>` + [["nomes","Nomes",nomes],["adv","Adversário",adv && emCampo(S.times[1])],["imp","Impedimento",S.imp]].map(([k, n, v]) => `<button data-v="${k}" aria-pressed="${!!v}">${n}</button>`).join("");
+  $("ver").innerHTML = `<button class="vira" data-v="vert" aria-label="Virar pra ${pe ? "horizontal" : "vertical"}" title="Virar pra ${pe ? "horizontal" : "vertical"}">${pe ? I.horiz : I.vert}<span>Virar<span class="t"> pra ${pe ? "horizontal" : "vertical"}</span></span></button>` + [["nomes","Nomes",nomes],["adv","Adversário",adv && emCampo(S.times[1])],["imp","Impedimento",S.imp]].map(([k, n, v]) => `<button data-v="${k}" aria-pressed="${!!v}"><i></i>${n}</button>`).join("");
   $("palco").classList.toggle("desenhando", ehDes()); $("palco").classList.toggle("apagando", fer === "apagar");
   $("desfaz").disabled = !ant.length; $("refaz").disabled = !prox.length;
-  $("placar").innerHTML = [0, 1].map(t => `<button data-t="${t}" aria-pressed="${aba === "tatica" && lado === t && (gaveta.matches ? app.classList.contains("gaveta") : !app.classList.contains("foco"))}" aria-label="Mudar tática: ${t ? "adversário" : esc(CLUBE.nome)}, ${rotulo(S.times[t])}">${camisa(S.times[t].cor)}<span><b>${rotulo(S.times[t])}</b><small>${t ? "Adversário" : esc(CLUBE.nome)}</small></span></button>`).join("<i>x</i>");
+  $("placar").innerHTML = [0, 1].map(t => `<button data-t="${t}" class="${emCampo(S.times[t]) ? "" : "sem"}" ${kt(S.times[t].cor)} aria-pressed="${aba === "tatica" && lado === t && (gaveta.matches ? app.classList.contains("gaveta") : !app.classList.contains("foco"))}" aria-label="Mudar tática: ${t ? "adversário" : esc(CLUBE.nome)}, ${rotulo(S.times[t])}"><small>${t ? "Adversário" : esc(CLUBE.nome)}</small><b>${rotulo(S.times[t])}</b></button>`).join("");
   $("modo").innerHTML = pendente ? `<button class="pil" data-larga="1">${I.x}Cancelar</button><span class="guia">${S.times[0].j.some(j => j.nome === pendente) ? `Clique no novo lugar de ${esc(pendente)}` : emCampo(S.times[0]) < 11 ? `Clique no campo pra colocar ${esc(pendente)}` : `Clique em quem dá lugar a ${esc(pendente)}`}</span>` : aula < 0 ? "" : `<button class="pil" data-sai="1">${I.x}Sair da aula</button><span>${AULAS[aula].nome}</span>${!tocando && at === S.passos.length - 1 && aula < AULAS.length - 1 ? `<button class="pil ac" data-prox="1">Próxima aula</button>` : ""}`;
 };
 // O passo a passo só ocupa espaço quando a pessoa abre, ou durante uma aula.
-const mostraLance = v => { lanceAb = v; if (!v && tocando) { para(); pinta(false); } pintaLance(); };
+const mostraLance = v => { lanceAb = v; if (!v && (tocando || pausa)) { para(); pinta(false); } pintaLance(); };
 const pintaLance = () => {
   const n = S.passos.length, ab = lanceAb || aula >= 0, B = $("abreLance");
-  $("lance").hidden = !ab; $("lance").classList.toggle("um", n < 2); $("palco").classList.toggle("comlance", ab);
+  $("lance").hidden = !ab; $("lance").classList.toggle("um", n < 2); $("palco").classList.toggle("comlance", ab); $("palco").classList.toggle("emaula", aula >= 0);
   B.hidden = aula >= 0; B.setAttribute("aria-expanded", ab); B.setAttribute("aria-label", n > 1 ? `Passo a passo, ${n} passos` : "Criar passo a passo"); B.title = B.getAttribute("aria-label");
   B.innerHTML = `${I.passos}<span class="t">${n > 1 ? "Passo a passo" : "Criar passo a passo"}</span>${n > 1 ? `<b>${n}</b>` : ""}`;
   $("fechaLance").hidden = aula >= 0;
   $("tocar").innerHTML = `<svg viewBox="0 0 24 24">${tocando ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 3.5v17L21 12z"/>'}</svg>`;
-  $("tocar").setAttribute("aria-label", tocando ? "Pausar" : "Assistir ao lance");
+  $("tocar").setAttribute("aria-label", tocando ? "Pausar" : pausa ? "Continuar" : "Assistir ao lance");
   if (document.activeElement !== $("leg") || tocando) $("leg").value = passo().t;
-  $("nums").innerHTML = S.passos.map((_, i) => `<button data-n="${i}" ${i === at ? 'aria-current="step"' : ""} aria-label="Passo ${i+1}">${i+1}</button>`).join("");
-  const b = $("nums").children[at]; if (b) $("nums").scrollLeft = b.offsetLeft - $("nums").offsetLeft - 80;
+  $("qual").innerHTML = aula >= 0 ? `<b>${AULAS[aula].nome}</b><span>Passo ${at+1} de ${n}</span>` : `<b>Passo ${at+1}</b><span>${n > 1 ? `de ${n}` : "Só um por enquanto"}</span>`;
+  $("nums").innerHTML = S.passos.map((_, i) => `<button data-n="${i}" class="${i < at ? "foi" : ""}" ${i === at ? 'aria-current="step"' : ""} aria-label="Passo ${i+1}">${i+1}</button>`).join("");
+  enche(); const b = $("nums").children[at]; if (b) $("nums").scrollLeft = b.offsetLeft - $("nums").offsetLeft - 80;
   $("menosP").disabled = S.passos.length < 2; $("vel").textContent = vel === 1 ? "1x" : "0,5x"; $("vel").setAttribute("aria-pressed", vel !== 1);
+  if (ab) cabeLeg();
 };
+// A letra da legenda diminui só quando o texto não cabe.
+const cabeLeg = () => { const l = $("leg"), c = $("legenda").classList, passa = () => l.scrollHeight > l.clientHeight + 3; c.remove("longa", "muito"); if (passa()) { c.add("longa"); if (passa()) c.add("muito"); } };
 
 /* ---------- painel ---------- */
-const mini = f => `<svg viewBox="0 0 68 62" aria-hidden="true"><path d="M0 61h68M18 61V50h32v11M24 .5a10 10 0 0 0 20 0" fill="none" stroke="#fff" stroke-opacity=".5"/>${f.slots.map((s, i) => `<circle cx="${s.x*.68}" cy="${60 - s.y*1.08}" r="3.5" fill="${i ? "#fff" : "#ffd21f"}"/>`).join("")}</svg>`;
+const mini = (f, c = "#fff", g = "#ffd21f") => `<svg viewBox="0 0 68 62" aria-hidden="true"><path d="M0 61h68M18 61V50h32v11M24 .5a10 10 0 0 0 20 0" fill="none" stroke="#fff" stroke-opacity=".45"/>${f.slots.map((s, i) => `<circle cx="${s.x*.68}" cy="${60 - s.y*1.08}" r="3.7" fill="${i ? c : g}" stroke="#fff" stroke-width="1"/>`).join("")}</svg>`;
+// Desenho da formação solto, usado como marca-d'água na capa do painel.
+const molde = f => `<svg class="molde" viewBox="0 0 68 58" aria-hidden="true">${f.slots.map(s => `<circle cx="${n1(s.x*.68)}" cy="${n1(56 - s.y*1.04)}" r="3" fill="currentColor"/>`).join("")}</svg>`;
+// Onde o time fica em cada fase: faixa cheia num campinho deitado, atacando pra direita.
+const miniFase = k => { const [x, w] = { def: [5, 17], equil: [8, 27], ofe: [28, 26] }[k]; return `<svg viewBox="0 0 60 30" aria-hidden="true"><path d="M1 1h58v28H1zM30 1v28M1 9h8v12H1M59 9h-8v12h8" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.4"/><rect x="${x}" y="4.500" width="${w}" height="21" rx="3" fill="currentColor"/></svg>`; };
 const miniLance = q => { const P = p => [p[1]*1.05, p[0]*.68].map(n1); return `<svg viewBox="-2 -2 109 72" aria-hidden="true"><path d="M0 0h105v68H0zM52.500 0v68M0 14h16v40H0M105 14H89v40h16" fill="none" stroke="#fff" stroke-opacity=".4"/><circle cx="52.500" cy="34" r="9" fill="none" stroke="#fff" stroke-opacity=".4"/>${q.d.filter(d => d.k !== "zona").map(d => `<path d="M${d.p.map(P).join("L")}" fill="none" stroke="${d.c}" stroke-width="1.8"/>`).join("")}${[1,0].map(t => q.p[t].map(p => `<circle cx="${P(p)[0]}" cy="${P(p)[1]}" r="2.700" fill="${S.times[t].cor}" stroke="#fff" stroke-width=".7"/>`).join("")).join("")}<circle cx="${P(q.b)[0]}" cy="${P(q.b)[1]}" r="1.800" fill="#fff"/></svg>`; };
 const seg = (k, ops, v, x = "") => `<div class="seg ${x}">${ops.map(([a, b, st]) => `<button data-${k}="${a}" aria-pressed="${a === v}" ${st || ""}>${b}</button>`).join("")}</div>`;
-const kt = c => `style="--k:${c};--kt:${tinta(c)}"`;
+const kt = c => `style="--k:${c};--kt:${tinta(c)};--esc:${tinta(c) === "#ffffff" ? 16 : 0}%"`;
 const pct = v => String(v).replace(".", ",");
 const nJ = m => `${m.jogos} ${m.jogos === 1 ? "jogo" : "jogos"}`;
 const ORD = { nota: ["Nota", m => m.nota], gols: ["Gols", m => m.gols], assist: ["Assist.", m => m.assist], jogos: ["Jogos", m => m.jogos] };
@@ -301,21 +336,23 @@ const ABAS = {
   tatica: ["Tática", () => {
     const T = S.times[lado], f = forma(T.f), s = passo().s[lado], n = emCampo(T);
     const l = filtro === "ini" ? INICIANTE.map(forma) : FORMACOES.filter(x => x.tras === +filtro);
-    return seg("lado", [[0, esc(CLUBE.nome || "Nosso time"), kt(S.times[0].cor)], [1, "Adversário", kt(S.times[1].cor)]], lado, "time") +
-    (n === 11 ? `<h2>${f.nome}</h2><p class="p">${f.oque}</p><div class="pc"><div><b>Ponto forte</b><span>${f.bom}</span></div><div><b>Cuidado</b><span>${f.cuidado}</span></div></div>` : `<h2>${n ? `${n} de 11 em campo` : lado ? "Sem adversário" : "Campo vazio"}</h2><p class="p">${n ? "Escolha uma formação pra completar os 11." : "Escolha uma formação e os 11 entram de uma vez."}${lado ? "" : " Pra colocar alguém pelo nome, use a aba Elenco."}</p>`) +
-    `${n ? `<div class="acoes" style="margin-top:10px"><button class="pil" data-a="esvazia">Tirar todos do campo</button></div>` : ""}
-    ${n ? `<h3>Fase do jogo</h3>${seg("fase", Object.entries(FASES).map(([k, v]) => [k, v[0]]), s.fase, "fases")}<p class="p" style="margin:8px 0 0">${FASES[s.fase][1]}</p>` : ""}
+    const [num, ...var_] = f.nome.split(" ");
+    return `<div class="capa" ${kt(T.cor)}>` + seg("lado", [[0, esc(CLUBE.nome || "Nosso time"), kt(S.times[0].cor)], [1, "Adversário", kt(S.times[1].cor)]], lado, "time") +
+    (n === 11 ? `<div class="rosto">${molde(f)}<h2 class="num">${num}${var_.length ? ` <span>${var_.join(" ")}</span>` : ""}</h2><p>${f.oque}</p></div></div>`
+      : `<div class="rosto"><h2>${n ? `${n} de 11 em campo` : lado ? "Sem adversário" : "Campo vazio"}</h2><p>${n ? "Escolha uma formação pra completar os 11." : "Escolha uma formação e os 11 entram de uma vez."}${lado ? "" : " Pra colocar alguém pelo nome, use a aba Elenco."}</p></div></div>`) +
+    `${n ? `<h3>Fase do jogo</h3><div class="fases">${Object.entries(FASES).map(([k, v]) => `<button data-fase="${k}" aria-pressed="${k === s.fase}">${miniFase(k)}${v[0].replace("Fase d", "D").replace("Fase o", "O")}</button>`).join("")}</div><p class="p">${FASES[s.fase][1]}</p>` : ""}
     <h3>${n === 11 ? "Trocar formação" : "Escolher formação"}</h3>${seg("filtro", [["ini","Fáceis"],["3","3 atrás"],["4","4 atrás"],["5","5 atrás"]], filtro)}
-    <div class="minis">${l.map(x => `<button data-form="${x.nome}" aria-pressed="${n === 11 && x.nome === T.f}">${mini(x)}${x.nome}</button>`).join("")}</div>
+    <div class="minis">${l.map(x => { const [a, ...b] = x.nome.split(" "); return `<button data-form="${x.nome}" aria-pressed="${n === 11 && x.nome === T.f}">${mini(x, T.cor, corGol(lado))}<b>${a}</b>${b.length ? `<span>${b.join(" ")}</span>` : ""}</button>`; }).join("")}</div>
+    ${n === 11 ? `<h3>O que esperar do ${num}</h3><dl class="pc"><div><dt>Ponto forte</dt><dd>${f.bom}</dd></div><div><dt>Cuidado</dt><dd>${f.cuidado}</dd></div></dl>` : ""}
     ${n ? `<h3>Estilo de construção</h3>${seg("bu", [["curto","Passe curto"],["equil","Equilibrado"],["contra","Contra-ataque"]], s.bu)}
     <p class="p">${{curto:"Todo mundo se aproxima pra tocar de pé em pé.",equil:"Mistura passe curto com bola longa.",contra:"Os da frente ficam adiantados esperando a bola longa."}[s.bu]}</p>` : ""}
-    <h3>Cor do uniforme</h3><div class="cores">${KITS.map((c, i) => `<button data-kit="${c}" aria-pressed="${c === T.cor}" aria-label="${["Azul","Vermelho","Branco","Preto","Roxo","Laranja","Turquesa","Rosa"][i]}" style="--c:${c}"><i></i></button>`).join("")}</div>
-    ${n ? `<h3>Quadro</h3><div class="acoes" style="margin:0"><button class="pil" data-a="arruma">Realinhar o time</button><button class="pil" data-a="espelha">Inverter o lado do lance</button></div>` : ""}`;
+    <h3>Cor do uniforme</h3><div class="cores">${KITS.map((c, i) => `<button data-kit="${c}" aria-pressed="${c === T.cor}" aria-label="${["Azul","Vermelho","Branco","Preto","Roxo","Laranja","Turquesa","Rosa"][i]}" style="--c:${c}">${camisa(c)}</button>`).join("")}</div>
+    ${n ? `<h3>Ajustar o quadro</h3><div class="acoes" style="margin:0"><button class="pil" data-a="arruma">Realinhar o time</button><button class="pil" data-a="espelha">Inverter o lado do lance</button><button class="pil" data-a="esvazia">Tirar todos do campo</button></div>` : ""}`;
   }],
   jogador: ["Jogador", () => {
     if (!sel || sel.t > 1) return `<h2>${emCampo(S.times[0]) + emCampo(S.times[1]) ? "Clique em alguém no campo" : "Ninguém em campo ainda"}</h2><p class="p">Aqui aparece o que a posição faz, quem joga nela e qual função usar.</p>${elenco.length ? `<h3>Ou escolha pelo elenco</h3><div class="chips">${elenco.map(m => `<button data-acha="${esc(m.nome)}">${esc(m.nome)}</button>`).join("")}</div>` : ""}`;
     const T = S.times[sel.t], j = T.j[sel.i], p = POSICOES[j.pos], b = !sel.t && S.bagre === sel.i, m = !sel.t && elenco.find(x => x.nome === j.nome);
-    return `<div class="ficha" ${kt(T.cor)}>${camisa(T.cor, j.n)}${b ? `<span class="selo">O bagre</span>` : ""}<h2>${esc(j.nome || p[0])}</h2><p class="p">${j.nome ? `${p[0]}${m && m.pro ? `, ${esc(m.pro)} no jogo` : ""}` : sel.t ? "Adversário" : "Sem dono ainda"}</p></div>
+    return `<div class="ficha" ${kt(corDe(sel.t, sel.i))}>${camisa(corDe(sel.t, sel.i), j.n)}${b ? `<span class="selo">O bagre</span>` : ""}<h2>${esc(j.nome || p[0])}</h2><p class="p">${j.nome ? `${p[0]}${m && m.pro ? `, ${esc(m.pro)} no jogo` : ""}` : sel.t ? "Adversário" : "Sem dono ainda"}</p></div>
     ${m && m.jogos ? `<div class="nums">${[["Geral",m.geral],["Nota",pct(m.nota)],["Gols",m.gols],["Assist.",m.assist],["Jogos",m.jogos],["Passe",m.passe + "%"],["Desarmes",m.des],["Craque",m.craque]].filter(x => x[1] != null && x[1] !== "undefined%").map(([a, v]) => `<div><b>${esc(v)}</b><span>${a}</span></div>`).join("")}</div>` : ""}
     <div class="acoes">${sel.t ? "" : `<button class="pil ${b ? "" : "am"}" data-a="bagre">${b ? "Tirar o título de bagre" : "Este é o bagre"}</button>`}<button class="pil" data-a="tira" title="Tirar do campo (Delete)">Tirar do campo</button></div>
     <h3>Quem joga aqui</h3>${sel.t || !elenco.length ? "" : `<div class="chips">${elenco.map(x => `<button data-poe="${esc(x.nome)}" aria-pressed="${x.nome === j.nome}">${esc(x.nome)}${(q => q && x.nome !== j.nome ? `<small>${q.pos}</small>` : "")(T.j.find(y => y.nome === x.nome))}</button>`).join("")}</div>${elenco.some(x => x.nome !== j.nome && T.j.some(y => y.nome === x.nome)) ? `<p class="p">A sigla mostra onde a pessoa já joga. Escolher alguém escalado troca os dois de lugar.</p>` : ""}`}
@@ -323,21 +360,21 @@ const ABAS = {
     <h3>O que o ${p[0].toLowerCase()} faz</h3><div class="guia"><div><b>Com a bola</b>${p[1]}</div><div><b>Sem a bola</b>${p[2]}</div><div class="nao"><b>Erro de bagre</b>${p[3]}</div></div>
     <h3>Função no FC 27</h3><ul class="lista" style="margin:0">${FUNCOES[j.pos].map(([n, d]) => `<li><button class="it" data-fn="${n}" aria-pressed="${j.fn === n}"><b>${n}</b><span>${d}</span></button></li>`).join("")}</ul>`;
   }],
-  aulas: ["Aulas", () => { const v = le("vistas") || []; return `<h2>Do zero ao titular</h2><p class="p">${v.length ? `${v.length} de ${AULAS.length} aulas vistas.` : "Escolha uma aula e ela roda no campo."} Dá pra pausar e mexer nos jogadores no meio.</p><ul class="lista">${AULAS.map((a, i) => { const q = montaAula(i).passos; return `<li><button class="it au" data-aula="${i}" aria-pressed="${i === aula}">${miniLance(q.find(x => x.d.some(d => d.k !== "zona")) || q[q.length-1])}<span style="font-size:inherit"><b>${a.nome}</b><span>${a.sobre}</span>${v.includes(i) ? "<em> Vista</em>" : ""}</span></button></li>`; }).join("")}</ul>`; }],
+  aulas: ["Aulas", () => { const v = le("vistas") || []; return `<h2>Do zero ao titular</h2><p class="p">${v.length ? `${v.length} de ${AULAS.length} aulas vistas.` : "Escolha uma aula e ela roda no campo."} Dá pra pausar e mexer nos jogadores no meio.</p><div class="trilha" aria-hidden="true">${AULAS.map((_, i) => `<i class="${i === aula ? "agora" : v.includes(i) ? "foi" : ""}"></i>`).join("")}</div><ol class="lista">${AULAS.map((a, i) => { const q = montaAula(i).passos; return `<li><button class="it au" data-aula="${i}" aria-pressed="${i === aula}"><span class="tela">${miniLance(q.find(x => x.d.some(d => d.k !== "zona")) || q[q.length-1])}<em>${v.includes(i) ? "Vista" : `${q.length} passos`}</em></span><span class="tx"><b>${i+1}. ${a.nome}</b><span>${a.sobre}</span></span></button></li>`; }).join("")}</ol>`; }],
   elenco: ["Elenco", () => {
     const c = CLUBE.campanha, top = k => [...elenco].sort((a, b) => (b[k]||0) - (a[k]||0))[0], temN = elenco.some(m => m.jogos), l = temN ? [...elenco].sort((a, b) => (ORD[ordem][1](b)||0) - (ORD[ordem][1](a)||0)) : elenco;
-    return `<h2>${esc(CLUBE.nome)}</h2><div class="camp" role="img" aria-label="${c.v} vitórias, ${c.e} empates, ${c.d} derrotas"><i style="flex:${c.v};background:var(--verde)"></i><i style="flex:${c.e};background:#a3b5a8"></i><i style="flex:${c.d};background:#e5483d"></i></div><div><span>${c.v} vitórias</span><span>${c.e} empates</span><span>${c.d} derrotas</span></div>
+    return `<div class="capa so" ${kt(S.times[0].cor)}><div class="rosto"><h2 class="num">${esc(CLUBE.nome)}</h2><p>${c.v + c.e + c.d} jogos na campanha</p></div></div><div class="camp" role="img" aria-label="${c.v} vitórias, ${c.e} empates, ${c.d} derrotas"><i style="flex:${c.v};background:#3fbf5a"></i><i style="flex:${c.e};background:#8d9a94"></i><i style="flex:${c.d};background:#e5483d"></i></div><div><span>${c.v} vitórias</span><span>${c.e} empates</span><span>${c.d} derrotas</span></div>
     ${temN ? `<div class="topo3">${[["Artilheiro","gols"],["Garçom","assist"],["Melhor nota","nota"]].map(([t, k]) => `<div><span>${t}</span><b>${pct(top(k)[k])}</b><em>${esc(top(k).nome).replace(/_/g, "_<wbr>")}</em></div>`).join("")}</div>` : ""}
     <h3>${pendente ? `Agora clique no campo` : "Clique num nome e depois no campo"}</h3>
+    <div class="acoes" style="margin:0 0 14px"><button class="pil ac" data-a="escala">Escalar automático</button><button class="pil" data-a="limpaN">Tirar os nomes</button></div>
     ${temN ? seg("ordem", Object.entries(ORD).map(([k, v]) => [k, v[0]]), ordem) : ""}
-    <ul class="lista">${l.map(m => { const j = S.times[0].j.find(x => x.nome === m.nome); return `<li><button class="it memb" data-m="${esc(m.nome)}" aria-pressed="${pendente === m.nome}"><span class="ger" aria-label="Geral">${esc(m.geral || "")}</span><span style="font-size:inherit"><b>${esc(m.nome)}</b><span>${j ? `Escalado de ${j.pos}` : "No banco"}${m.jogos ? `, ${nJ(m)}` : ""}</span></span>${temN ? `<span class="val">${pct(ORD[ordem][1](m) ?? "")}</span>` : ""}</button></li>`; }).join("")}</ul>
-    <div class="acoes"><button class="pil ac" data-a="escala">Escalar automático</button><button class="pil" data-a="limpaN">Tirar os nomes</button></div>
+    <ul class="lista">${l.map(m => { const j = S.times[0].j.find(x => x.nome === m.nome); return `<li><button class="it memb${j ? " joga" : ""}" data-m="${esc(m.nome)}" aria-pressed="${pendente === m.nome}" style="--v:${temN ? r1(100 * (ORD[ordem][1](m) || 0) / (ORD[ordem][1](l[0]) || 1)) : 0}%"><span class="ger" aria-label="Geral">${esc(m.geral || "")}</span><span style="font-size:inherit"><b>${esc(m.nome)}</b><span>${j ? `Escalado de ${j.pos}` : "No banco"}${m.jogos ? `, ${nJ(m)}` : ""}</span></span>${temN ? `<span class="val">${pct(ORD[ordem][1](m) ?? "")}</span>` : ""}</button></li>`; }).join("")}</ul>
     <h3>Escalação salva</h3><p class="p">${padrao ? "O quadro abre sempre vazio. Coloque a sua com um clique." : "Monte o time uma vez, salve e depois coloque com um clique."}</p><div class="acoes" style="margin-top:10px">${padrao ? `<button class="pil ac" data-a="usaPadrao">Colocar a salva</button>` : ""}<button class="pil" data-a="padrao">${padrao ? "Salvar a atual no lugar" : "Salvar a atual"}</button></div>
     <details><summary>Atualizar estatísticas</summary><p class="p" style="margin:0">Abra os <a href="https://proclubs.ea.com/api/fc/members/stats?platform=common-gen5&clubId=${CLUBE.id}" target="_blank" rel="noopener">dados do clube na EA</a>, copie a página toda e cole aqui. Também aceita só nomes, um por linha.</p><textarea class="cx" id="cola" rows="3" aria-label="Dados da EA ou nomes"></textarea><div class="acoes"><button class="pil ac" data-a="importa">Atualizar elenco</button><a class="pil" href="https://proclubstracker.com/club/${CLUBE.id}?platform=common-gen5&div=6" target="_blank" rel="noopener">Abrir tracker</a></div></details>
     <p class="p" style="margin-top:14px">Números de ${esc(le("elencoData") || CLUBE.atualizado)}, da EA e do Pro Clubs Tracker.</p>`; }],
-  dic: ["Gírias", () => `<h2>Pra entender a gritaria no chat</h2><dl>${DICIONARIO.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>
+  dic: ["Gírias", () => `<h2>Pra entender a gritaria no chat</h2><dl class="girias">${DICIONARIO.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>
     <h3>Botões que importam</h3>${seg("ctrl", [[0,"PlayStation"],[1,"Xbox"]], ctrl)}
-    ${CONTROLES.map(([t, l]) => `<table><thead><tr><th>${t}</th><th>Botão</th></tr></thead><tbody>${l.map(x => `<tr><td>${x[0]}</td><td>${x[1+ctrl]}</td></tr>`).join("")}</tbody></table>`).join("")}<p class="p">Controles padrão. Se você mudou nas opções, vale o seu.</p>`],
+    ${CONTROLES.map(([t, l]) => `<table><thead><tr><th>${t}</th><th>Botão</th></tr></thead><tbody>${l.map(x => `<tr><td>${x[0]}</td><td>${x[1+ctrl].split(" + ").map(k => `<kbd>${k}</kbd>`).join(" + ")}</td></tr>`).join("")}</tbody></table>`).join("")}<p class="p">Controles padrão. Se você mudou nas opções, vale o seu.</p>`],
 };
 const pintaPainel = () => {
   const ab = gaveta.matches ? app.classList.contains("gaveta") : !app.classList.contains("foco");
@@ -356,23 +393,64 @@ const fechaFolha = () => { if (!app.classList.contains("gaveta")) return; app.cl
 const pinta = (tudo = true) => { if (sel && sel.t < 2 && S.times[sel.t].j[sel.i].fora) sel = null; pintaCampo(); pintaBarras(); pintaLance(); if (tudo) pintaPainel(); };
 
 /* ---------- animação ---------- */
-const para = () => { if (!tocando) return; cancelAnimationFrame(tocando.raf); clearTimeout(tocando.t); tocando = null; vista = null; };
+const para = () => { if (pausa) pausa = vista = null; if (desl) { cancelAnimationFrame(desl.raf); desl = vista = null; } if (!tocando) return; cancelAnimationFrame(tocando.raf); clearTimeout(tocando.t); tocando = null; vista = null; };
 const mix = (a, b, k) => [a[0] + (b[0]-a[0])*k, a[1] + (b[1]-a[1])*k];
-const vai = (n, fim) => {
-  const A = passo(), B = S.passos[n], t0 = performance.now(), dur = semMov.matches ? 0 : 1100 / vel;
-  $("gDes").innerHTML = "";
+const metros = (a, b) => Math.hypot((a[0]-b[0])*.68, (a[1]-b[1])*1.05);
+const macio = u => u < .5 ? 2*u*u : 1 - ((-2*u+2)**2)/2;
+// Se há uma corrida desenhada saindo de alguém e chegando no próximo lugar dele, ele corre por cima da linha.
+const trajeto = (A, B, d) => {
+  if (!d) return k => mix(A, B, k);
+  const l = d.p, s = [0]; for (let i = 1; i < l.length; i++) s.push(s[i-1] + metros(l[i-1], l[i])); const T = s[s.length-1] || 1;
+  const em = k => { const x = k * T; let i = 1; while (i < l.length - 1 && s[i] < x) i++; return mix(l[i-1], l[i], (x - s[i-1]) / (s[i] - s[i-1] || 1)); };
+  return k => { const c = em(k), r = mix(l[0], l[l.length-1], k), m = mix(A, B, k); return [m[0]+c[0]-r[0], m[1]+c[1]-r[1]]; };
+};
+const trajetos = (A, B) => {
+  const dono = {}, curvas = A.d.filter(d => ["corrida","caneta"].includes(d.k) && d.p.length > 2);
+  const serve = (d, a, b) => metros(d.p[0], a) < 6 && metros(d.p[d.p.length-1], b) < 8 && metros(a, b) > 3 ? metros(d.p[0], a) : 99;
+  for (const d of curvas) { let m = 99, k = null; for (const t of adv ? [0,1] : [0]) A.p[t].forEach((a, i) => { const z = S.times[t].j[i].fora ? 99 : serve(d, a, B.p[t][i]); if (z < m) { m = z; k = `${t}-${i}`; } }); if (k) dono[k] = d; }
+  return { p: [0,1].map(t => A.p[t].map((a, i) => trajeto(a, B.p[t][i], dono[`${t}-${i}`]))), b: trajeto(A.b, B.b, curvas.find(d => serve(d, A.b, B.b) < 99)) };
+};
+const ergue = () => { if (vista?.alt) $("gJog").querySelector(".alto").setAttribute("transform", `translate(0 ${n1(-vista.alt)}) scale(${(1 + vista.alt / R() * .115).toFixed(3)})`); };
+const rastro = (l, forca) => {
+  let s = ""; const r = R() * .5;
+  for (let i = 1; i < l.length; i++) { const u = i / l.length; s += `<path d="M${l[i-1].map(n1)}L${l[i].map(n1)}" stroke="#fff" stroke-opacity="${(u*.5*forca).toFixed(2)}" stroke-width="${n1(r*1.7*u)}" stroke-linecap="round"/>`; }
+  $("gRas").innerHTML = s;
+};
+const vai = (n, fim, desde = 0) => {
+  const A = passo(), B = S.passos[n], dur = semMov.matches ? 0 : 1150 / vel, t0 = performance.now() - desde * dur, cam = trajetos(A, B), longe = metros(A.b, B.b), voa = lim((longe - 18) / 40, 0, 1);
+  tocando.pts = []; tocando.ms = 0;
   const q = agora => {
     if (!tocando) return;
-    const u = dur ? lim((agora - t0) / dur, 0, 1) : 1, k = u < .5 ? 2*u*u : 1 - ((-2*u+2)**2)/2;
-    vista = { b: mix(A.b, B.b, Math.min(1, k*1.25)), p: [0,1].map(t => A.p[t].map((p, i) => mix(p, B.p[t][i], k))) };
-    moveDom();
-    if (u < 1) tocando.raf = requestAnimationFrame(q); else { vista = null; at = n; pintaCampo(); pintaLance(); fim(); }
+    const u = dur ? lim((agora - t0) / dur, 0, 1) : 1, k = macio(u), kb = Math.min(1, k*1.25);
+    const alt = Math.sin(Math.PI * kb) * voa * R() * 2.6;
+    vista = { b: cam.b(kb), p: cam.p.map(l => l.map(f => f(k))), alt, u, n }; const pts = tocando.pts;
+    moveDom(); ergue(); $("gDes").style.opacity = lim(1 - u*2.4, 0, 1);
+    const [x, y] = xy(vista.b);
+    if (longe > 4) { pts.push([x, y - alt * Math.sqrt(zoom(vista.b))]); if (pts.length > 14) pts.shift(); rastro(pts, 1 - lim((u - .8) * 5, 0, 1)); }
+    if (u < 1) tocando.raf = requestAnimationFrame(q); else { vista = null; at = n; revela = true; pintaCampo(); pintaLance(); entraLeg(); fim(); }
   };
   tocando.raf = requestAnimationFrame(q);
 };
+// Mudança de formação ou de fase: o time caminha até o novo lugar. Quem estava fora entra correndo pela lateral.
+const desliza = fn => {
+  para(); const A = clone(passo()), J = S.times.map(t => clone(t.j)); muda(fn); if (semMov.matches) return;
+  const B = passo(), de = [0,1].map(t => S.times[t].j.map((j, i) => { const k = j.nome ? J[t].findIndex(x => x.nome === j.nome) : -1, m = k < 0 ? i : k; return J[t][m].fora ? null : A.p[t][m]; }));
+  const entra = [0,1].some(t => S.times[t].j.some((j, i) => !j.fora && !de[t][i])), dur = entra ? 620 : 520, t0 = performance.now();
+  const quadroEm = ms => ({ b: B.b, p: [0,1].map(t => B.p[t].map((b, i) => { const a = de[t][i]; return mix(a || [-5, 50], b, 1 - (1 - lim((ms - (a ? 0 : (10 - i) * 26)) / dur, 0, 1)) ** 3); })) });
+  desl = { entra }; if (entra) $("gNom").classList.add("espera");
+  const q = agora => {
+    if (!desl) return; const ms = agora - t0;
+    if (ms >= dur + (entra ? 260 : 0)) { desl = vista = null; $("gNom").classList.remove("espera"); pintaCampo(); return; }
+    vista = quadroEm(Math.max(0, ms)); moveDom(); desl.raf = requestAnimationFrame(q);
+  };
+  q(t0);
+};
+const entraLeg = () => { if (!semMov.matches) $("leg").animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" }); };
 // No quadro da pessoa o play já sai mexendo: quem está explicando é ela. Na aula dá tempo de ler.
-const segue = espera => { if (!tocando) return; tocando.t = setTimeout(() => { if (at >= S.passos.length - 1) { para(); if (aula >= 0) { const v = le("vistas") || []; if (!v.includes(aula)) guarda("vistas", [...v, aula]); } pinta(aula >= 0); } else vai(at + 1, () => segue()); }, espera || Math.max(1500, passo().t.length * 48) / vel); };
-const toca = () => { if (tocando) { para(); pinta(false); return; } if (S.passos.length < 2) { avisa("Crie um segundo passo pra ter movimento."); mostraLance(true); return; } if (aula < 0) lanceAb = true; if (at === S.passos.length - 1) at = 0; tocando = {}; pinta(false); segue(aula < 0 ? 350 : 0); };
+const enche = () => { const c = $("nums").children[at]; if (!tocando?.ms || !c) return; c.style.setProperty("--t", tocando.ms + "ms"); c.style.setProperty("--d", tocando.ini - performance.now() + "ms"); c.classList.add("corre"); };
+const segue = espera => { if (!tocando) return; const ms = espera || Math.max(1500, passo().t.length * 48) / vel; Object.assign(tocando, { ms, ini: performance.now() }); enche(); tocando.t = setTimeout(() => { if (at >= S.passos.length - 1) { para(); if (aula >= 0) { const v = le("vistas") || []; if (!v.includes(aula)) guarda("vistas", [...v, aula]); } pinta(aula >= 0); } else vai(at + 1, () => segue()); }, ms); };
+// Pausar no meio da corrida congela a cena. O play continua dali; mexer em alguém volta pro começo do passo.
+const toca = () => { if (tocando) { const v = vista; para(); if (v?.u) { vista = v; pausa = v; } pinta(false); return; } if (pausa) { const { n, u } = pausa; pausa = null; tocando = {}; pinta(false); return vai(n, () => segue(), u); } if (S.passos.length < 2) { avisa("Crie um segundo passo pra ter movimento."); mostraLance(true); return; } if (aula < 0) lanceAb = true; if (at === S.passos.length - 1) at = 0; tocando = {}; pinta(false); segue(aula < 0 ? 350 : 0); };
 
 /* ---------- aulas ---------- */
 const montaAula = i => {
@@ -385,7 +463,7 @@ const montaAula = i => {
 const abreAula = i => {
   para(); if (aula < 0) reserva = { S: clone(S), at, ant: [...ant], prox: [...prox] };
   S = montaAula(i); aula = i; ant.length = prox.length = 0;
-  at = 0; sel = null; adv = true; fer = "mover"; pendente = null; app.classList.remove("gaveta"); tocando = {}; pinta(); segue();
+  at = 0; sel = null; adv = true; fer = "mover"; pendente = null; app.classList.remove("gaveta"); tocando = {}; revela = true; pinta(); entraLeg(); segue();
 };
 const fechaAula = () => { para(); if (reserva) { S = reserva.S; at = reserva.at; ant.splice(0, Infinity, ...reserva.ant); prox.splice(0, Infinity, ...reserva.prox); } reserva = null; aula = -1; pinta(); };
 
@@ -459,7 +537,7 @@ addEventListener("keydown", e => { if (e.key === "Tab") porMouse = false; }, tru
 const depoisDoClique = fn => apertado ? addEventListener("pointerup", () => setTimeout(fn), { once: true }) : fn();
 camp.addEventListener("pointerdown", e => {
   if (e.button || arr) return;
-  if (tocando) { para(); pinta(false); }
+  if (tocando || desl || pausa) { para(); pinta(false); }
   const alvo = document.elementFromPoint(e.clientX, e.clientY), g = alvo?.closest?.("[data-p]"), d = alvo?.closest?.("[data-d]");
   if (fer === "apagar") { if (d) muda(() => passo().d.splice(+d.dataset.d, 1), false); return; }
   if (fer === "mover") {
@@ -519,14 +597,14 @@ $("reseta").onclick = () => {
   muda(() => { S = inicial(); at = 0; sel = null; fer = "mover"; lado = 0; nomes = adv = true; lanceAb = false; if (aba === "jogador") aba = "tatica"; });
   avisa("Campo limpo", () => anda(ant, prox));
 };
-clica("nums", d => { para(); at = +d.n; pinta(); });
+clica("nums", d => { para(); at = +d.n; revela = true; pinta(); entraLeg(); });
 $("tocar").onclick = toca;
 $("abreLance").onclick = () => { mostraLance(!lanceAb); if (lanceAb) $("leg").focus({ preventScroll: true }); };
 $("fechaLance").onclick = () => { mostraLance(false); $("abreLance").focus({ preventScroll: true }); };
 $("maisP").onclick = () => { if (S.passos.length >= 30) return avisa("O limite é de 30 passos por quadro."); muda(() => { const c = clone(passo()); c.t = ""; c.d = []; c.hl = []; S.passos.splice(++at, 0, c); }); avisa(`Passo ${at+1} criado. Mova os jogadores pra onde eles vão.`); };
 $("menosP").onclick = () => { if (S.passos.length > 1) muda(() => { S.passos.splice(at, 1); at = Math.min(at, S.passos.length - 1); }); };
 $("leg").addEventListener("focus", () => { if (tocando) { para(); pinta(false); } });
-let legM = false; $("leg").addEventListener("input", e => { if (!legM) { marca(); legM = true; } passo().t = e.target.value.slice(0, 300); $("desfaz").disabled = false; $("refaz").disabled = true; });
+let legM = false; $("leg").addEventListener("input", e => { if (!legM) { marca(); legM = true; } passo().t = e.target.value.slice(0, 300); $("desfaz").disabled = false; $("refaz").disabled = true; cabeLeg(); });
 $("leg").addEventListener("blur", () => legM = false);
 $("desfaz").onclick = () => anda(ant, prox); $("refaz").onclick = () => anda(prox, ant);
 addEventListener("keydown", e => {
@@ -575,21 +653,21 @@ clica("painel", d => {
   else if (d.acha) { const i = S.times[0].j.findIndex(j => j.nome === d.acha); if (i < 0) { pendente = d.acha; fer = "mover"; aba = "elenco"; pintaPainel(); pintaBarras(); } else { sel = { t: 0, i }; pinta(); } }
   else if (d.poe) muda(() => { const j = S.times[0].j[sel.i]; if (j.nome === d.poe) j.nome = ""; else escalaEm(d.poe, sel.i); });
   else if (d.a === "espelha") muda(() => S.passos.forEach(q => { const f = p => { p[0] = r1(100 - p[0]); }; q.p.forEach(t => t.forEach(f)); f(q.b); q.d.forEach(x => x.p.forEach(f)); }), false);
-  else if (d.form) { app.classList.remove("gaveta"); $("aviso").textContent = ""; if (lado) adv = true; const antes = emCampo(S.times[lado]); muda(() => { trocaForma(lado, d.form); S.passos.forEach(q => arma(q, lado, q.s[lado].fase, q.s[lado].bu)); }); if (S.passos.length > 1 && antes) avisa("Formação trocada. Os movimentos desse time no lance foram zerados.", () => anda(ant, prox)); else if (gaveta.matches) avisa(`${lado ? "Adversário" : CLUBE.nome} no ${d.form}`); }
-  else if (d.fase) muda(() => arma(passo(), lado, d.fase, s.bu));
-  else if (d.bu) muda(() => mudaEstilo(passo(), d.bu));
-  else if (d.kit) muda(() => S.times[lado].cor = d.kit);
+  else if (d.form) { app.classList.remove("gaveta"); $("aviso").textContent = ""; if (lado) adv = true; const antes = emCampo(S.times[lado]); desliza(() => { trocaForma(lado, d.form); S.passos.forEach(q => arma(q, lado, q.s[lado].fase, q.s[lado].bu)); }); if (S.passos.length > 1 && antes) avisa("Formação trocada. Os movimentos desse time no lance foram zerados.", () => anda(ant, prox)); else if (gaveta.matches) avisa(`${lado ? "Adversário" : CLUBE.nome} no ${d.form}`); }
+  else if (d.fase) desliza(() => arma(passo(), lado, d.fase, s.bu));
+  else if (d.bu) desliza(() => mudaEstilo(passo(), d.bu));
+  else if (d.kit) muda(() => { S.times[lado].cor = d.kit; if (reserva) reserva.S.times[lado].cor = d.kit; });
   else if (d.fn) muda(() => { const j = S.times[sel.t].j[sel.i]; j.fn = j.fn === d.fn ? "" : d.fn; });
   else if (d.aula) abreAula(+d.aula);
   else if (d.ctrl) { ctrl = +d.ctrl; pintaPainel(); }
   else if (d.m) { if (aula >= 0) fechaAula(); pendente = pendente === d.m ? null : d.m; fer = "mover"; if (pendente) app.classList.remove("gaveta"); pinta(); }
   else if (d.a === "esvazia") muda(() => S.times[lado].j.forEach((_, i) => tira(lado, i)));
   else if (d.a === "tira") tiraSel();
-  else if (d.a === "usaPadrao") { if (aula >= 0) fechaAula(); muda(usaPadrao); avisa("Escalação salva em campo", () => anda(ant, prox)); }
-  else if (d.a === "arruma") muda(() => arma(passo(), lado, s.fase, s.bu));
+  else if (d.a === "usaPadrao") { if (aula >= 0) fechaAula(); desliza(usaPadrao); avisa("Escalação salva em campo", () => anda(ant, prox)); }
+  else if (d.a === "arruma") desliza(() => arma(passo(), lado, s.fase, s.bu));
   else if (d.a === "bagre") muda(() => S.bagre = S.bagre === sel.i ? -1 : sel.i);
   else if (d.a === "volta") fechaAula();
-  else if (d.a === "escala") { if (aula >= 0) fechaAula(); muda(escala); avisa("Time escalado pelos que mais jogaram"); }
+  else if (d.a === "escala") { if (aula >= 0) fechaAula(); desliza(escala); avisa("Time escalado pelos que mais jogaram"); }
   else if (d.a === "padrao") { if (aula >= 0) fechaAula(); if (!emCampo(S.times[0])) return avisa("Coloque alguém em campo antes de salvar."); guardaPadrao(); pinta(); avisa("Escalação salva"); }
   else if (d.a === "limpaN") muda(() => S.times[0].j.forEach(j => j.nome = ""));
   else if (d.a === "importa") { let l = []; try { l = leElenco($("cola").value); } catch {} if (!l.length) return avisa("Não achei nenhum nome. Cole a página inteira ou um nome por linha."); elenco = completa(l); guarda("elenco", elenco); guarda("elencoData", new Date().toLocaleDateString("pt-BR")); $("cola").value = ""; pinta(); avisa(`${l.length} no elenco`); }
@@ -615,9 +693,8 @@ $("copia").onclick = async () => { const c = codifica(); try { await navigator.c
 $("fAbre").addEventListener("submit", e => { e.preventDefault(); try { abre(decodifica($("cod").value)); $("cod").value = ""; avisa("Quadro aberto"); } catch { $("cod").value = ""; $("cod").placeholder = "Código inválido. Copie ele inteiro."; } });
 $("foto").onclick = async () => {
   try {
-    const v = camp.viewBox.baseVal, x = new XMLSerializer().serializeToString(camp).replace("<svg", `<svg width="${v.width*2}" height="${v.height*2}" font-family="Arial Narrow,Arial,sans-serif"`), im = new Image();
-    im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(x); await im.decode();
-    const c = document.createElement("canvas"); c.width = v.width*2; c.height = v.height*2; const g = c.getContext("2d"); g.fillStyle = "#0a100c"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0);
+    const v = camp.viewBox.baseVal, c = document.createElement("canvas"); c.width = v.width*2; c.height = v.height*2; const g = c.getContext("2d"); g.fillStyle = "#0c1110"; g.fillRect(0, 0, c.width, c.height);
+    for (const e of [$("chao"), camp]) { const x = new XMLSerializer().serializeToString(e).replace("<svg", `<svg width="${v.width*2}" height="${v.height*2}" font-family="Arial Narrow,Arial,sans-serif"`), im = new Image(); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(x); await im.decode(); g.drawImage(im, 0, 0); }
     const b = await new Promise(r => c.toBlob(r, "image/png")), n = "aulao-do-bagre.png";
     if (window.claude?.use) { const d = await window.claude.use("downloads"); if (!d) return avisa("Aqui não dá pra baixar. Use um print do quadro."); await d.save({ filename: n, data: b }); }
     else { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
