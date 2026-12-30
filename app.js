@@ -14,17 +14,23 @@ const tinta = c => { const n = parseInt(c.slice(1), 16); return (n>>16)*.3 + (n>
 // Cada passo guarda posições em coordenadas do campo: a[0] = nosso time, a[1] = eles.
 const nums = slots => { const u = new Set(); return slots.map(s => { let n = (NUMEROS[s.pos]||[]).find(k => !u.has(k)); if (!n) { n = 2; while (u.has(n)) n++; } u.add(n); return n; }); };
 const time = (f, cor) => { const s = forma(f).slots, n = nums(s); return { f, cor, j: s.map((p, i) => ({ pos: p.pos, n: n[i], nome: "", fn: "" })) }; };
-// Ajuste da formação pela altura da linha e pelo estilo de construção.
-const ajuste = (p, i, h, bu) => {
-  const g = i === 0;
-  let x = p.x, y = p.y * (g ? 1 : .93) + (h - 50) * (g ? .1 : .38);
-  if (!g && bu === "curto") { x = 50 + (x - 50) * .84; y -= (p.y - 30) * .15; }
-  if (!g && bu === "contra") y += p.y > 38 ? 7 : -2;
-  return [x, y];
+// Fases do jogo. As formações do jogo ocupam só o próprio campo: a defensiva encolhe o time perto do gol
+// e a ofensiva passa os dez de linha do meio-campo, sem ninguém além da zaga adversária.
+const FASES = {
+  equil: ["Equilibrado", "O esquema padrão da formação, com o time no próprio campo.", p => [p.x, p.y * .93], 5],
+  def: ["Fase defensiva", "Time recuado e junto, perto do próprio gol. Fecha os espaços e espera o erro deles.", p => [50 + (p.x - 50) * .84, 11 + (p.y - 16) * .8], 3],
+  ofe: ["Fase ofensiva", "Linha no meio-campo e o time todo no campo deles. Pressiona, mas deixa espaço nas costas.", p => [50 + (p.x - 50) * 1.02, 52 + (p.y - 16) * .88], 22],
+};
+const ajuste = (p, i, fase, bu) => {
+  if (i === 0) return [p.x, FASES[fase][3]];
+  let [x, y] = FASES[fase][2](p);
+  if (bu === "curto") { x = 50 + (x - 50) * .84; y -= (p.y - 30) * .15; }
+  if (bu === "contra") y += p.y > 38 ? 7 : -2;
+  return [x, fase === "ofe" ? lim(y, 51, 83) : y];
 };
 const mundo = (t, [x, y]) => t ? [100 - x, 100 - y] : [x, y];
-const poe = (t, f, h = 50, bu = "equil") => forma(f).slots.map((p, i) => mundo(t, ajuste(p, i, h, bu)).map(v => r1(lim(v, 1, 99))));
-const novoPasso = (fa, fb) => ({ t: "", p: [poe(0, fa), poe(1, fb)], b: [50, 50], d: [], hl: [], s: [{h:50,bu:"equil"},{h:50,bu:"equil"}] });
+const poe = (t, f, fase = "equil", bu = "equil") => forma(f).slots.map((p, i) => mundo(t, ajuste(p, i, fase, bu)).map(v => r1(lim(v, 1, 99))));
+const novoPasso = (fa, fb) => ({ t: "", p: [poe(0, fa), poe(1, fb)], b: [50, 50], d: [], hl: [], s: [{fase:"equil",bu:"equil"},{fase:"equil",bu:"equil"}] });
 // O quadro começa vazio. Cada time tem sempre 11 vagas; "fora" marca as que ainda não entraram em campo.
 const vazio = (f, cor) => { const T = time(f, cor); T.j.forEach(j => j.fora = true); return T; };
 const inicial = () => ({ v: 1, times: [vazio("4-3-3 Contenção", KITS[0]), vazio("4-4-2", KITS[1])], passos: [novoPasso("4-3-3 Contenção", "4-4-2")], bagre: -1, imp: false });
@@ -62,7 +68,7 @@ const limpa = o => {
     p: [0,1].map(k => times[k].j.map((_, i) => pt(p.p?.[k]?.[i]))),
     d: (Array.isArray(p.d) ? p.d : []).slice(0, 80).filter(d => ["passe","corrida","caneta","zona"].includes(d?.k) && Array.isArray(d.p) && d.p.length > 1).map(d => ({ k: d.k, c: hex(d.c, "#ffffff"), ...(["cheia","ponto"].includes(d.e) && { e: d.e }), p: d.p.slice(0, 200).map(pt) })),
     hl: (Array.isArray(p.hl) ? p.hl : []).filter(i => i >= 0 && i < 11).map(Number),
-    s: [0,1].map(k => ({ h: lim(nu(p.s?.[k]?.h, 50), 1, 100), bu: ["curto","equil","contra"].includes(p.s?.[k]?.bu) ? p.s[k].bu : "equil" })) }));
+    s: [0,1].map(k => ({ fase: Object.hasOwn(FASES, p.s?.[k]?.fase) ? p.s[k].fase : (h => h < 40 ? "def" : h < 62 ? "equil" : "ofe")(nu(p.s?.[k]?.h, 50)), bu: ["curto","equil","contra"].includes(p.s?.[k]?.bu) ? p.s[k].bu : "equil" })) }));
   const bagre = Number.isInteger(o.bagre) ? lim(o.bagre, -1, 10) : -1;
   return { v: 1, times, passos, bagre: times[0].j[bagre]?.fora ? -1 : bagre, imp: !!o.imp };
 };
@@ -288,7 +294,6 @@ const seg = (k, ops, v, x = "") => `<div class="seg ${x}">${ops.map(([a, b, st])
 const kt = c => `style="--k:${c};--kt:${tinta(c)}"`;
 const pct = v => String(v).replace(".", ",");
 const nJ = m => `${m.jogos} ${m.jogos === 1 ? "jogo" : "jogos"}`;
-const ABO = [[30,"Recuada"],[50,"Equilibrada"],[70,"Alta"],[90,"Agressiva"]];
 const ORD = { nota: ["Nota", m => m.nota], gols: ["Gols", m => m.gols], assist: ["Assist.", m => m.assist], jogos: ["Jogos", m => m.jogos] };
 const ABAS = {
   tatica: ["Tática", () => {
@@ -297,12 +302,10 @@ const ABAS = {
     return seg("lado", [[0, esc(CLUBE.nome || "Nosso time"), kt(S.times[0].cor)], [1, "Adversário", kt(S.times[1].cor)]], lado, "time") +
     (n === 11 ? `<h2>${f.nome}</h2><p class="p">${f.oque}</p><div class="pc"><div><b>Ponto forte</b><span>${f.bom}</span></div><div><b>Cuidado</b><span>${f.cuidado}</span></div></div>` : `<h2>${n ? `${n} de 11 em campo` : lado ? "Sem adversário" : "Campo vazio"}</h2><p class="p">${n ? "Escolha uma formação pra completar os 11." : "Escolha uma formação e os 11 entram de uma vez."}${lado ? "" : " Pra colocar alguém pelo nome, use a aba Elenco."}</p>`) +
     `${n ? `<div class="acoes" style="margin-top:10px"><button class="pil" data-a="esvazia">Tirar todos do campo</button></div>` : ""}
+    ${n ? `<h3>Fase do jogo</h3>${seg("fase", Object.entries(FASES).map(([k, v]) => [k, v[0]]), s.fase)}<p class="p" style="margin:8px 0 0">${FASES[s.fase][1]}</p>` : ""}
     <h3>${n === 11 ? "Trocar formação" : "Escolher formação"}</h3>${seg("filtro", [["ini","Fáceis"],["3","3 atrás"],["4","4 atrás"],["5","5 atrás"]], filtro)}
     <div class="minis">${l.map(x => `<button data-form="${x.nome}" aria-pressed="${n === 11 && x.nome === T.f}">${mini(x)}${x.nome}</button>`).join("")}</div>
-    ${n ? `<h3>Abordagem defensiva</h3>${seg("abo", ABO, +s.h)}
-    <div class="linha" style="margin-top:12px"><label for="alt">Altura da linha</label><output id="altV">${s.h}</output></div><input type="range" id="alt" min="1" max="100" value="${s.h}">
-    <p class="p" style="margin:0">${s.h < 40 ? "Time atrás, perto do próprio gol. Seguro, mas chama pressão." : s.h < 62 ? "Meio-termo. Comece por aqui." : "Time adiantado. Aperta a saída deles e deixa espaço nas costas."}</p>
-    <h3>Estilo de construção</h3>${seg("bu", [["curto","Passe curto"],["equil","Equilibrado"],["contra","Contra-ataque"]], s.bu)}
+    ${n ? `<h3>Estilo de construção</h3>${seg("bu", [["curto","Passe curto"],["equil","Equilibrado"],["contra","Contra-ataque"]], s.bu)}
     <p class="p">${{curto:"Todo mundo se aproxima pra tocar de pé em pé.",equil:"Mistura passe curto com bola longa.",contra:"Os da frente ficam adiantados esperando a bola longa."}[s.bu]}</p>` : ""}
     <h3>Cor do uniforme</h3><div class="cores">${KITS.map((c, i) => `<button data-kit="${c}" aria-pressed="${c === T.cor}" aria-label="${["Azul","Vermelho","Branco","Preto","Roxo","Laranja","Turquesa","Rosa"][i]}" style="--c:${c}"><i></i></button>`).join("")}</div>
     ${n ? `<h3>Quadro</h3><div class="acoes" style="margin:0"><button class="pil" data-a="arruma">Realinhar o time</button><button class="pil" data-a="espelha">Inverter o lado do lance</button></div>` : ""}`;
@@ -525,7 +528,7 @@ let legM = false; $("leg").addEventListener("input", e => { if (!legM) { marca()
 $("leg").addEventListener("blur", () => legM = false);
 $("desfaz").onclick = () => anda(ant, prox); $("refaz").onclick = () => anda(prox, ant);
 addEventListener("keydown", e => {
-  if (e.defaultPrevented || $("dlg").open || e.target.matches?.("textarea,select,input:not([type=range],[type=color])")) return;
+  if (e.defaultPrevented || $("dlg").open || e.target.matches?.("textarea,select,input:not([type=color])")) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? anda(prox, ant) : anda(ant, prox); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (FERS[+e.key - 1]) { fer = FERS[+e.key - 1][0]; if (fer !== "mover") larga(); pintaBarras(); pintaLance(); }
@@ -535,10 +538,32 @@ addEventListener("keydown", e => {
   else if (e.key === " " && !e.target.closest?.("button,a,summary,[type=color]")) { e.preventDefault(); toca(); }
 });
 const tiraSel = () => { const { t, i } = sel, n = S.times[t].j[i].nome; muda(() => { tira(t, i); sel = null; }); avisa(`${n || "Jogador"} fora do campo`, () => anda(ant, prox)); };
-const reposiciona = (q, h, bu) => { // desloca o time preservando o que foi mexido à mão
-  const s = q.s[lado], b = forma(S.times[lado].f).slots;
-  q.p[lado] = q.p[lado].map((p, i) => { const [x, y] = mundo(lado, p), a = ajuste(b[i], i, s.h, s.bu), n = ajuste(b[i], i, h, bu); return mundo(lado, [x+n[0]-a[0], y+n[1]-a[1]]).map(v => r1(lim(v, 1, 99))); });
-  q.s[lado] = { h, bu };
+// Dois times no mesmo campo: quem cairia em cima de um rival procura o lugar livre mais perto, sem trocar de fase.
+const abreEspaco = (q, t) => {
+  if (!adv) return;
+  const J = S.times[t].j, eu = q.p[t], casa = clone(eu), ofe = q.s[t].fase === "ofe";
+  const rivais = q.p[1-t].filter((_, i) => !S.times[1-t].j[i].fora);
+  const falta = (p, o, min) => Math.max(0, min - Math.hypot((p[0] - o[0]) * .68, (p[1] - o[1]) * 1.05));   // em metros
+  const aperto = (p, i) => { let z = 0; for (const o of rivais) z += falta(p, o, 7.3) ** 3; eu.forEach((o, k) => { if (k !== i && !J[k].fora) z += falta(p, o, 6) ** 3; }); return z; };
+  for (let n = 0; n < 6; n++) {
+    let mudou = false;
+    eu.forEach((p, i) => {
+      if (J[i].fora || !aperto(p, i)) return;
+      let m = p, mz = Infinity;
+      for (let dx = -18; dx <= 18; dx += 1.5) for (const dy of i ? [0, -2.5, 2.5] : [0]) {
+        const c = [lim(casa[i][0] + dx, 4, 96), casa[i][1] + dy], y = mundo(t, c)[1]; if (ofe && i && dy && (y < 51 || y > 83)) continue;
+        const z = aperto(c, i) + dx * dx * .05 + dy * dy * .3; if (z < mz - 1e-6) { mz = z; m = c; }
+      }
+      if (m[0] !== p[0] || m[1] !== p[1]) { eu[i] = m.map(r1); mudou = true; }
+    });
+    if (!mudou) break;
+  }
+};
+const arma = (q, t, fase, bu) => { q.p[t] = poe(t, S.times[t].f, fase, bu); q.s[t] = { fase, bu }; abreEspaco(q, t); };
+const mudaEstilo = (q, bu) => { // desloca o time preservando o que foi mexido à mão
+  const { fase, bu: era } = q.s[lado], b = forma(S.times[lado].f).slots;
+  q.p[lado] = q.p[lado].map((p, i) => { const [x, y] = mundo(lado, p), a = ajuste(b[i], i, fase, era), n = ajuste(b[i], i, fase, bu); return mundo(lado, [x+n[0]-a[0], y+n[1]-a[1]]).map(v => r1(lim(v, 1, 99))); });
+  q.s[lado].bu = bu;
 };
 clica("painel", d => {
   const s = passo().s[lado];
@@ -548,9 +573,9 @@ clica("painel", d => {
   else if (d.acha) { const i = S.times[0].j.findIndex(j => j.nome === d.acha); if (i < 0) { pendente = d.acha; fer = "mover"; aba = "elenco"; pintaPainel(); pintaBarras(); } else { sel = { t: 0, i }; pinta(); } }
   else if (d.poe) muda(() => { const j = S.times[0].j[sel.i]; if (j.nome === d.poe) j.nome = ""; else escalaEm(d.poe, sel.i); });
   else if (d.a === "espelha") muda(() => S.passos.forEach(q => { const f = p => { p[0] = r1(100 - p[0]); }; q.p.forEach(t => t.forEach(f)); f(q.b); q.d.forEach(x => x.p.forEach(f)); }), false);
-  else if (d.form) { app.classList.remove("gaveta"); if (lado) adv = true; const antes = emCampo(S.times[lado]); muda(() => { trocaForma(lado, d.form); S.passos.forEach(q => q.p[lado] = poe(lado, d.form, q.s[lado].h, q.s[lado].bu)); }); if (S.passos.length > 1 && antes) avisa("Formação trocada. Os movimentos desse time no lance foram zerados.", () => anda(ant, prox)); else if (gaveta.matches) avisa(`${lado ? "Adversário" : CLUBE.nome} no ${d.form}`); }
-  else if (d.abo) muda(() => reposiciona(passo(), +d.abo, s.bu));
-  else if (d.bu) muda(() => reposiciona(passo(), s.h, d.bu));
+  else if (d.form) { app.classList.remove("gaveta"); $("aviso").textContent = ""; if (lado) adv = true; const antes = emCampo(S.times[lado]); muda(() => { trocaForma(lado, d.form); S.passos.forEach(q => arma(q, lado, q.s[lado].fase, q.s[lado].bu)); }); if (S.passos.length > 1 && antes) avisa("Formação trocada. Os movimentos desse time no lance foram zerados.", () => anda(ant, prox)); else if (gaveta.matches) avisa(`${lado ? "Adversário" : CLUBE.nome} no ${d.form}`); }
+  else if (d.fase) muda(() => arma(passo(), lado, d.fase, s.bu));
+  else if (d.bu) muda(() => mudaEstilo(passo(), d.bu));
   else if (d.kit) muda(() => S.times[lado].cor = d.kit);
   else if (d.fn) muda(() => { const j = S.times[sel.t].j[sel.i]; j.fn = j.fn === d.fn ? "" : d.fn; });
   else if (d.aula) abreAula(+d.aula);
@@ -559,7 +584,7 @@ clica("painel", d => {
   else if (d.a === "esvazia") muda(() => S.times[lado].j.forEach((_, i) => tira(lado, i)));
   else if (d.a === "tira") tiraSel();
   else if (d.a === "usaPadrao") { if (aula >= 0) fechaAula(); muda(usaPadrao); avisa("Escalação salva em campo", () => anda(ant, prox)); }
-  else if (d.a === "arruma") muda(() => passo().p[lado] = poe(lado, S.times[lado].f, s.h, s.bu));
+  else if (d.a === "arruma") muda(() => arma(passo(), lado, s.fase, s.bu));
   else if (d.a === "bagre") muda(() => S.bagre = S.bagre === sel.i ? -1 : sel.i);
   else if (d.a === "volta") fechaAula();
   else if (d.a === "escala") { if (aula >= 0) fechaAula(); muda(escala); avisa("Time escalado pelos que mais jogaram"); }
@@ -567,11 +592,8 @@ clica("painel", d => {
   else if (d.a === "limpaN") muda(() => S.times[0].j.forEach(j => j.nome = ""));
   else if (d.a === "importa") { let l = []; try { l = leElenco($("cola").value); } catch {} if (!l.length) return avisa("Não achei nenhum nome. Cole a página inteira ou um nome por linha."); elenco = completa(l); guarda("elenco", elenco); guarda("elencoData", new Date().toLocaleDateString("pt-BR")); $("cola").value = ""; pinta(); avisa(`${l.length} no elenco`); }
 });
-let altBase = "";   // a linha sempre parte de onde estava, senão ir e voltar vai entortando o time
-$("painel").addEventListener("input", e => { if (e.target.id === "alt") { if (!e.target.dataset.on) { e.target.dataset.on = 1; para(); marca(); altBase = JSON.stringify([passo().p[lado], passo().s[lado]]); } [passo().p[lado], passo().s[lado]] = JSON.parse(altBase); reposiciona(passo(), +e.target.value, passo().s[lado].bu); $("altV").textContent = e.target.value; pintaCampo(); } });
 $("painel").addEventListener("change", e => {
   const j = sel && sel.t < 2 && S.times[sel.t].j[sel.i];
-  if (e.target.id === "alt") pinta();
   if (e.target.id === "jNome" && j) { const v = e.target.value.trim().slice(0, 24); if (v || !elenco.some(m => m.nome === j.nome)) { muda(() => j.nome = v, false); depoisDoClique(pintaPainel); } }
   if (e.target.id === "jNum" && j) { muda(() => j.n = lim(Math.round(+e.target.value) || j.n, 1, 99), false); depoisDoClique(pintaPainel); }
 });

@@ -85,8 +85,8 @@ h3{font-weight:700;font-size:17px;margin:28px 0 10px}
 .minis button{border-radius:16px;padding:5px 5px 9px;font-weight:600;font-size:14px;line-height:1.15;display:grid;gap:7px;align-content:start;background:var(--s2)}
 .minis svg,.au svg{width:100%;display:block;border-radius:12px;background:linear-gradient(#2b7a3f,#1c5c2e)}
 .minis button:hover{background:var(--s3)}.minis button[aria-pressed=true]{background:var(--verde);color:var(--tv)}
-input[type=range]{width:100%;height:44px;accent-color:var(--verde);margin:0}
-.linha{display:flex;justify-content:space-between;align-items:baseline}.linha output{font:800 22px var(--disp)}
+
+
 .cores{display:flex;flex-wrap:wrap;gap:2px}.cores button{width:42px;height:44px;display:grid;place-items:center;border-radius:14px}.cores i{width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #ffffff40}
 .cores button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--giz)}
 input[type=text],input[type=number],textarea.cx{width:100%;min-height:46px;border:0;box-shadow:inset 0 0 0 1px #ffffff3d;background:var(--s2);border-radius:14px;padding:8px 14px;font-size:16px}
