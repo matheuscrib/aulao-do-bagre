@@ -25,16 +25,8 @@ const ajuste = (p, i, h, bu) => {
 const mundo = (t, [x, y]) => t ? [100 - x, 100 - y] : [x, y];
 const poe = (t, f, h = 50, bu = "equil") => forma(f).slots.map((p, i) => mundo(t, ajuste(p, i, h, bu)).map(v => r1(lim(v, 1, 99))));
 const novoPasso = (fa, fb) => ({ t: "", p: [poe(0, fa), poe(1, fb)], b: [50, 50], d: [], hl: [], s: [{h:50,bu:"equil"},{h:50,bu:"equil"}] });
-const inicial = () => {
-  const s = { v: 1, times: [time("4-3-3 Contenção", KITS[0]), time("4-4-2", KITS[1])], passos: [novoPasso("4-3-3 Contenção", "4-4-2")], bagre: 1, imp: false };
-  const a = s.passos[0];
-  a.t = "Arraste qualquer jogador. Este é o lance: passe pro ponta e o bagre sobe por fora."; a.b = [71.5, 37];
-  a.d = [{ k: "passe", c: "#ffffff", p: [[72,38],[84,45.5]] }, { k: "corrida", c: "#ffd21f", p: [[89,25],[95,36],[95,48],[91,60]] }];
-  const b = clone(a); b.t = "O ponta segura a marcação e o bagre recebe livre no corredor."; b.b = [82.5, 50]; b.p[0][8] = [82, 52]; b.p[0][1] = [92, 62]; b.p[0][6] = [68, 42]; b.p[1][4] = [82, 72];
-  b.d = [{ k: "passe", c: "#ffffff", p: [[83,53],[93,66]] }]; s.passos.push(b);
-  return s;
-};
-let S = inicial(), at = 0, sel = { t: 0, i: 1 }, aba = "tatica", lado = 0, filtro = "ini", fer = "mover", cor = "#ffffff", outra = "#00ffa8", linhaDe = { passe: "cheia", corrida: "ponto", caneta: "cheia", zona: "ponto" }, nomes = true, adv = true, vert = null, lanceAb = false, vel = 1, ordem = "nota", aula = -1, reserva = null, pendente = null, ctrl = 0;
+const inicial = () => ({ v: 1, times: [time("4-3-3 Contenção", KITS[0]), time("4-4-2", KITS[1])], passos: [novoPasso("4-3-3 Contenção", "4-4-2")], bagre: 1, imp: false });
+let S = inicial(), at = 0, sel = null, aba = "tatica", lado = 0, filtro = "ini", fer = "mover", cor = "#ffffff", outra = "#00ffa8", linhaDe = { passe: "cheia", corrida: "ponto", caneta: "cheia", zona: "ponto" }, nomes = true, adv = true, vert = null, lanceAb = false, vel = 1, ordem = "nota", aula = -1, reserva = null, pendente = null, ctrl = 0;
 let elenco = [];
 const app = $("app"), gaveta = matchMedia("(max-width:999px)");
 const I = Object.fromEntries(Object.entries({
@@ -269,7 +261,7 @@ const pintaBarras = () => {
   $("modo").innerHTML = pendente ? `<button class="pil" data-larga="1">${I.x}Cancelar</button><span>Clique no lugar de ${esc(pendente)}</span>` : aula < 0 ? "" : `<button class="pil" data-sai="1">${I.x}Sair da aula</button><span>${AULAS[aula].nome}</span>${!tocando && at === S.passos.length - 1 && aula < AULAS.length - 1 ? `<button class="pil ac" data-prox="1">Próxima aula</button>` : ""}`;
 };
 // O passo a passo só ocupa espaço quando a pessoa abre, ou durante uma aula.
-const mostraLance = v => { lanceAb = v; guarda("lance", v); if (!v && tocando) { para(); pinta(false); } pintaLance(); };
+const mostraLance = v => { lanceAb = v; if (!v && tocando) { para(); pinta(false); } pintaLance(); };
 const pintaLance = () => {
   const n = S.passos.length, ab = lanceAb || aula >= 0, B = $("abreLance");
   $("lance").hidden = !ab; $("lance").classList.toggle("um", n < 2); $("palco").classList.toggle("comlance", ab);
@@ -344,12 +336,12 @@ const pintaPainel = () => {
   p.innerHTML = ABAS[aba][1](); if (det) { $("cola").closest("details").open = det[0]; $("cola").value = det[1]; } p.dataset.a = aba; p.scrollTop = y;
   if (id) $(id)?.focus({ preventScroll: true }); else if (ch) [...p.querySelectorAll(`[data-${ch[0]}]`)].find(e => e.dataset[ch[0]] === ch[1])?.focus({ preventScroll: true });
 };
-const recolhe = v => { app.classList.toggle("foco", v); guarda("recolhido", v); const b = $("foco"); b.setAttribute("aria-expanded", !v); b.setAttribute("aria-label", v ? "Abrir painel" : "Recolher painel"); b.title = `${v ? "Abrir" : "Recolher"} painel (F)`; };
+const recolhe = v => { app.classList.toggle("foco", v); const b = $("foco"); b.setAttribute("aria-expanded", !v); b.setAttribute("aria-label", v ? "Abrir painel" : "Recolher painel"); b.title = `${v ? "Abrir" : "Recolher"} painel (F)`; };
 const trocaFoco = () => { recolhe(!app.classList.contains("foco")); pintaPainel(); pintaBarras(); pintaLance(); };
 const larga = () => { if (!pendente) return; pendente = null; pintaPainel(); pintaBarras(); };
 const vaiPara = (k, abre = true) => { if (k !== "elenco") pendente = null; aba = k; app.classList.toggle("gaveta", abre); if (abre) recolhe(false); pintaPainel(); pintaBarras(); pintaLance(); };
 const fechaFolha = () => { if (!app.classList.contains("gaveta")) return; app.classList.remove("gaveta"); pintaPainel(); pintaBarras(); pintaLance(); };
-const pinta = (tudo = true) => { pintaCampo(); pintaBarras(); pintaLance(); if (tudo) pintaPainel(); if (aula < 0) guarda("atual", S); };
+const pinta = (tudo = true) => { pintaCampo(); pintaBarras(); pintaLance(); if (tudo) pintaPainel(); };
 
 /* ---------- animação ---------- */
 const para = () => { if (!tocando) return; cancelAnimationFrame(tocando.raf); clearTimeout(tocando.t); tocando = null; vista = null; };
@@ -492,13 +484,12 @@ camp.addEventListener("keydown", e => {
 /* ---------- eventos da interface ---------- */
 const clica = (id, fn) => $(id).addEventListener("click", e => { const b = e.target.closest("button"); if (b) fn(b.dataset, b); });
 clica("fer", d => { if (d.limpa) return muda(() => passo().d = [], false); fer = d.f; pintaBarras(); pintaLance(); });
-const guardaTraco = () => guarda("traco", { cor, outra, linhaDe });
-clica("corl", d => { if (d.e) linhaDe[fer] = d.e; else cor = d.c; guardaTraco(); pintaBarras(); });
+clica("corl", d => { if (d.e) linhaDe[fer] = d.e; else cor = d.c; pintaBarras(); });
 // Enquanto o seletor de cor está aberto a barra não pode ser refeita, senão ele fecha.
-$("corl").addEventListener("input", e => { if (e.target.id !== "outraCor") return; cor = outra = e.target.value; const l = e.target.parentElement; l.classList.add("on"); l.style.setProperty("--c", cor); $("corl").querySelectorAll("[data-c]").forEach(b => b.setAttribute("aria-pressed", "false")); guardaTraco(); });
+$("corl").addEventListener("input", e => { if (e.target.id !== "outraCor") return; cor = outra = e.target.value; const l = e.target.parentElement; l.classList.add("on"); l.style.setProperty("--c", cor); $("corl").querySelectorAll("[data-c]").forEach(b => b.setAttribute("aria-pressed", "false")); });
 // Clicar em "outra cor" já volta pra última escolhida.
 $("corl").addEventListener("click", e => { if (e.target.id === "outraCor" && cor !== outra) e.target.dispatchEvent(new Event("input", { bubbles: true })); });
-clica("ver", d => { if (d.v === "nomes") nomes = !nomes; if (d.v === "adv") { adv = !adv; if (!adv) S.imp = false; } if (d.v === "imp") { S.imp = !S.imp; if (S.imp) adv = true; } if (d.v === "vert") { vert = !pe; guarda("vert", vert); emPe(); montaCampo(); } pinta(false); });
+clica("ver", d => { if (d.v === "nomes") nomes = !nomes; if (d.v === "adv") { adv = !adv; if (!adv) S.imp = false; } if (d.v === "imp") { S.imp = !S.imp; if (S.imp) adv = true; } if (d.v === "vert") { vert = !pe; emPe(); montaCampo(); } pinta(false); });
 clica("placar", d => { const mesmo = aba === "tatica" && lado === +d.t; lado = +d.t; vaiPara("tatica", !(gaveta.matches && mesmo && app.classList.contains("gaveta"))); });
 clica("modo", d => d.larga ? larga() : d.sai ? fechaAula() : abreAula(aula + 1));
 clica("abas", d => !gaveta.matches && d.aba === aba && !app.classList.contains("foco") ? trocaFoco() : vaiPara(d.aba, !(gaveta.matches && d.aba === aba && app.classList.contains("gaveta"))));
@@ -519,7 +510,7 @@ $("fechaLance").onclick = () => { mostraLance(false); $("abreLance").focus({ pre
 $("maisP").onclick = () => { if (S.passos.length >= 30) return avisa("O limite é de 30 passos por quadro."); muda(() => { const c = clone(passo()); c.t = ""; c.d = []; c.hl = []; S.passos.splice(++at, 0, c); }); avisa(`Passo ${at+1} criado. Mova os jogadores pra onde eles vão.`); };
 $("menosP").onclick = () => { if (S.passos.length > 1) muda(() => { S.passos.splice(at, 1); at = Math.min(at, S.passos.length - 1); }); };
 $("leg").addEventListener("focus", () => { if (tocando) { para(); pinta(false); } });
-let legM = false; $("leg").addEventListener("input", e => { if (!legM) { marca(); legM = true; } passo().t = e.target.value.slice(0, 300); if (aula < 0) guarda("atual", S); $("desfaz").disabled = false; $("refaz").disabled = true; });
+let legM = false; $("leg").addEventListener("input", e => { if (!legM) { marca(); legM = true; } passo().t = e.target.value.slice(0, 300); $("desfaz").disabled = false; $("refaz").disabled = true; });
 $("leg").addEventListener("blur", () => legM = false);
 $("desfaz").onclick = () => anda(ant, prox); $("refaz").onclick = () => anda(prox, ant);
 addEventListener("keydown", e => {
@@ -605,13 +596,12 @@ const inicia = d => {
   fazGrama();
   const base = leElenco(JSON.stringify(CLUBE)), e = le("elenco");
   elenco = Array.isArray(e) && e.length ? completa(e) : base;
-  escala();
   try { const q = le("padrao"); if (q) padrao = limpa(q); } catch {}
-  try { const g = d?.S || le("atual"); if (g) { S = limpa(g); at = lim(d?.at || 0, 0, S.passos.length - 1); if (!le("semente") && !S.times[0].j.some(j => j.nome)) escala(); } } catch {}
-  guarda("semente", 1);
-  recolhe(!!le("recolhido")); vert = le("vert"); lanceAb = !!le("lance"); emPe();
-  const tr = le("traco"), hx = v => /^#[0-9a-f]{6}$/i.test(v);
-  if (tr) { if (hx(tr.cor)) cor = tr.cor; if (hx(tr.outra)) outra = tr.outra; for (const k in linhaDe) if (["cheia","ponto"].includes(tr.linhaDe?.[k])) linhaDe[k] = tr.linhaDe[k]; }
+  // Abre sempre limpo, na escalação padrão. Só fica guardado o que a pessoa salvou: quadros, escalação, elenco e aulas vistas.
+  if (padrao) S = clone(padrao); else escala();
+  for (const k of ["atual", "semente", "vert", "lance", "recolhido", "traco", "tv"]) try { localStorage.removeItem("bagre-" + k); } catch {}
+  try { if (d?.S) { S = limpa(d.S); at = lim(d.at || 0, 0, S.passos.length - 1); } } catch {}
+  recolhe(false); emPe();
   montaCampo(); pinta(); tamanho.observe(quadro);
 };
 const quente = window.claude?.hot;

@@ -21,7 +21,7 @@ Quadro tático de futebol pra montar jogadas e ensinar quem está começando no 
 | `app.js` | Campo, desenho, animação e painéis |
 | `dados.js` | Elenco, formações, aulas e gírias |
 
-Os quadros salvos ficam só no navegador de quem salvou. Pra passar adiante, use "Copiar código".
+A página abre sempre limpa, na escalação padrão. Quadros salvos, escalação padrão e elenco ficam só no navegador de quem salvou. Pra passar um quadro adiante, use "Copiar código".
 
 ## Atalhos
 

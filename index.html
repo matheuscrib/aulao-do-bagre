@@ -44,12 +44,12 @@
 </div>
 <dialog id="dlg" aria-labelledby="dlgT">
   <div class="topo"><h2 id="dlgT">Seus quadros</h2><button class="ico" id="fecha" aria-label="Fechar"></button></div>
-  <form class="fila" id="fSalva"><input type="text" id="nomeQ" maxlength="60" aria-label="Nome do quadro" placeholder="Ex.: escanteio do lobby"><button class="pil ac">Salvar</button></form>
+  <form class="fila" id="fSalva"><input type="text" id="nomeQ" autocomplete="off" maxlength="60" aria-label="Nome do quadro" placeholder="Ex.: escanteio do lobby"><button class="pil ac">Salvar</button></form>
   <ul class="lista salvos" id="salvos"></ul>
   <h3>Enviar pro lobby</h3>
   <p class="p">Mande o código no grupo. Quem colar aqui abre o mesmo quadro, com todos os passos.</p>
   <div class="acoes"><button class="pil" id="copia">Copiar código</button><button class="pil" id="foto">Baixar imagem</button></div>
-  <form class="fila" id="fAbre"><input type="text" id="cod" aria-label="Código recebido" placeholder="Cole um código recebido"><button class="pil">Abrir</button></form>
+  <form class="fila" id="fAbre"><input type="text" id="cod" autocomplete="off" aria-label="Código recebido" placeholder="Cole um código recebido"><button class="pil">Abrir</button></form>
 </dialog>
 <div id="aviso" role="status"></div>
 <script src="dados.js"></script>
