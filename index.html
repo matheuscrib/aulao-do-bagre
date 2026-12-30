@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Aulão do Bagre</title>
+<meta name="claude:search" content="Quadro tático de futebol editável para EA FC 27 Clubs. A pessoa arrasta jogadores dos dois times, troca formações prontas, desenha passes e corridas, monta lances em passos, escala o elenco do clube e assiste a aulas animadas para iniciantes. Interface escura de estádio com campo em perspectiva, na horizontal ou na vertical, estilo prancheta de treinador, tactics board.">
+<meta name="description" content="Quadro tático de futebol pra montar jogadas e ensinar quem está começando no Clubs do EA FC 27.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,400..900&family=Familjen+Grotesk:wght@400..700&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="app" id="app">
+<header>
+  <h1>AULÃO DO BAGRE</h1>
+  <div class="placar" id="placar" role="group" aria-label="Formação dos times"></div>
+  <div class="hist">
+    <button class="pil" id="reseta" aria-label="Resetar quadro" title="Resetar quadro: tira desenhos, passos e movimentos"></button>
+    <button class="ico" id="desfaz" aria-label="Desfazer" title="Desfazer (Ctrl+Z)"></button>
+    <button class="ico" id="refaz" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)"></button>
+    <button class="pil ac" id="abreSalvos" aria-label="Salvar e enviar" title="Salvar e enviar"></button>
+  </div>
+</header>
+<main class="palco" id="palco">
+  <div class="faixa"><div id="modo"></div><div class="ver" id="ver" role="group" aria-label="O que mostrar"></div></div>
+  <div class="quadro" id="quadro"><svg id="campo" role="group" aria-label="Campo com os dois times. Use Tab para escolher um jogador e as setas para mover."></svg></div>
+  <div class="barra"><div class="fer" id="fer" role="group" aria-label="Ferramentas"></div><div class="fer" id="corl" role="group" aria-label="Linha e cor do desenho"></div><button id="abreLance" aria-controls="lance"></button></div>
+  <div class="lance" id="lance">
+    <button class="tocar" id="tocar" aria-label="Assistir ao lance"></button>
+    <textarea id="leg" rows="1" aria-label="Explicação deste passo" placeholder="Explique este passo pro bagre"></textarea>
+    <div class="passos"><div id="nums"></div>
+      <button id="maisP" title="Novo passo" aria-label="Novo passo a partir deste"></button>
+      <button id="menosP" title="Apagar este passo" aria-label="Apagar este passo"></button>
+      <button id="vel" title="Velocidade" aria-label="Câmera lenta"></button>
+      <button id="fechaLance" title="Fechar passo a passo" aria-label="Fechar passo a passo"></button>
+    </div>
+  </div>
+</main>
+<div class="veu" id="veu"></div>
+<aside class="folha" id="folha"><button class="puxa" id="puxa" aria-label="Fechar painel"></button><div id="painel" role="tabpanel" tabindex="-1"></div></aside>
+<button class="alca" id="foco" aria-controls="folha"></button>
+<nav class="abas" role="tablist" id="abas" aria-label="Seções"></nav>
+</div>
+<dialog id="dlg" aria-labelledby="dlgT">
+  <div class="topo"><h2 id="dlgT">Seus quadros</h2><button class="ico" id="fecha" aria-label="Fechar"></button></div>
+  <form class="fila" id="fSalva"><input type="text" id="nomeQ" maxlength="60" aria-label="Nome do quadro" placeholder="Ex.: escanteio do lobby"><button class="pil ac">Salvar</button></form>
+  <ul class="lista salvos" id="salvos"></ul>
+  <h3>Enviar pro lobby</h3>
+  <p class="p">Mande o código no grupo. Quem colar aqui abre o mesmo quadro, com todos os passos.</p>
+  <div class="acoes"><button class="pil" id="copia">Copiar código</button><button class="pil" id="foto">Baixar imagem</button></div>
+  <form class="fila" id="fAbre"><input type="text" id="cod" aria-label="Código recebido" placeholder="Cole um código recebido"><button class="pil">Abrir</button></form>
+</dialog>
+<div id="aviso" role="status"></div>
+<script src="dados.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
