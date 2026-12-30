@@ -67,7 +67,7 @@ h1{font:900 21px/1 var(--disp);font-stretch:125%;white-space:nowrap}
 .abas{background:var(--s1);display:flex;flex-direction:column;gap:6px;padding:18px 6px;box-shadow:inset 1px 0 0 var(--fio)}
 .abas button{display:grid;justify-items:center;gap:4px;padding:9px 0;border-radius:18px;font-size:13.5px;font-weight:600;color:var(--suave);min-height:58px;align-content:center}
 .abas button:hover{color:var(--giz)}.abas button[aria-selected=true]{color:var(--verde);background:var(--s2)}
-.app{--fw:384px;--rw:84px;grid-template-columns:minmax(0,1fr) var(--fw) var(--rw);transition:grid-template-columns .3s cubic-bezier(.2,.8,.2,1)}.app.foco{grid-template-columns:minmax(0,1fr) 0px var(--rw)}
+.app{--fw:360px;--rw:78px;grid-template-columns:minmax(0,1fr) var(--fw) var(--rw);transition:grid-template-columns .3s cubic-bezier(.2,.8,.2,1)}.app.foco{grid-template-columns:minmax(0,1fr) 0px var(--rw)}
 .folha #painel{width:var(--fw)}.folha{transition:visibility 0s}.foco .folha{visibility:hidden;transition:visibility 0s .3s}
 .alca{grid-column:2;grid-row:2;justify-self:start;align-self:center;z-index:5;width:28px;height:76px;margin-left:-14px;border-radius:14px;background:var(--s3);box-shadow:inset 0 0 0 1px #ffffff2e,0 6px 18px #0008;display:grid;place-items:center;color:var(--giz)}
 .alca:hover{background:var(--verde);color:var(--tv)}.alca svg{width:18px;height:18px;transition:transform .3s}.foco .alca{margin-left:-30px}.foco .alca svg{transform:rotate(180deg)}
@@ -128,20 +128,32 @@ dialog::backdrop{background:#030704c4}
 #aviso{position:fixed;left:50%;top:136px;transform:translateX(-50%);background:var(--giz);color:var(--fundo);padding:11px 20px;border-radius:24px;font-weight:600;box-shadow:0 8px 30px #000a;z-index:20;max-width:calc(100vw - 24px);width:max-content}
 #aviso:empty{display:none}#aviso button{font-weight:700;text-decoration:underline;text-underline-offset:3px;margin:-11px -12px -11px 6px;padding:11px 12px}
 .lista,.palco,.folha{position:relative}
-@media(min-width:1000px) and (max-width:1340px){.app{--fw:340px;--rw:76px}.fer button{min-width:54px;padding:0 3px}h1{font-size:18px}.placar small{display:none}}
-@media(max-height:760px) and (min-width:1000px){.palco{gap:8px;padding-bottom:10px}header{padding-block:8px 4px}}
-@media(min-width:1000px) and (max-width:1200px){#reseta{padding:0;width:44px}#reseta .t{display:none}header{gap:10px}}
+@media(min-width:1000px) and (max-width:1340px){.fer button{min-width:54px;padding:0 3px}}
+@media(max-height:760px) and (min-width:1000px){.palco{gap:6px;padding-bottom:8px}header{padding-block:6px 4px}}
 @media(min-width:521px) and (max-width:800px) and (min-height:521px){#reseta{padding:0;width:44px}#reseta .t{display:none}}
-@media(min-width:1000px) and (max-width:1160px){.palco:not(.vertical) .fer>button{min-width:41px;padding:0}#abreSalvos{padding:0;width:44px}#abreSalvos .t{display:none}.faixa{flex-wrap:wrap;gap:6px}#modo span{max-width:220px}.palco:not(.vertical) .fer>button .t{display:none}.desenhando:not(.vertical) #abreLance{display:none}#corl{gap:4px;padding:0 5px}.fer .tipo button{min-width:32px}.tintas{grid-template-columns:repeat(6,26px)}.fer .cor{width:26px}}
+@media(min-width:1000px) and (max-width:1160px){.palco:not(.vertical) .fer>button{min-width:41px;padding:0}.palco:not(.vertical) .fer>button .t{display:none}.desenhando:not(.vertical) #abreLance{display:none}#corl{gap:4px;padding:0 5px}.fer .tipo button{min-width:32px}.tintas{grid-template-columns:repeat(6,26px)}.fer .cor{width:26px}}
+/* computador: tudo que é botão de ver e de quadro fica numa linha só, e o campo ganha o resto da altura */
+@media(min-width:1000px){
+header{display:flex;justify-content:space-between;gap:14px;padding-inline:16px}
+.ver,#modo:empty+.ver{margin:0}
+.palco{grid-template-rows:minmax(0,1fr) auto auto;padding:0 10px 10px}
+.faixa{position:absolute;top:4px;left:12px;right:12px;z-index:3;min-height:0;pointer-events:none}.faixa button{pointer-events:auto}
+#modo{width:100%}#modo:empty{display:none}#modo span{display:none}#modo [data-prox]{margin-left:auto}
+#modo .guia{display:block;margin:0 auto;padding:8px 18px;border-radius:20px;background:var(--giz);color:var(--fundo);transform:translateX(-60px)}
+#painel{padding-inline:16px}#aviso{top:76px}
+}
+@media(min-width:1000px) and (max-width:1560px){.app{--fw:336px;--rw:74px}h1{font-size:18px}.vira .t,.hist .mais{display:none}}
+@media(min-width:1000px) and (max-width:1340px){.app{--fw:326px;--rw:72px}header{gap:8px;padding-inline:12px}.placar small{display:none}.placar button{padding-right:10px;gap:7px}.placar button:last-child{padding:4px 6px 4px 10px}.placar b{font-size:15px}.placar .camisa{width:32px;height:32px}.ver button{padding:0 10px;font-size:14.5px}.hist .pil{padding:0 13px}}
+@media(min-width:1000px) and (max-width:1220px){h1{font-size:15px}.placar .camisa{display:none}.placar button,.placar button:last-child{padding:4px 12px}.hist .pil{padding:0;width:44px}.hist .t{display:none}.vira>span{display:none}.ver .vira{padding:0 11px;margin-right:2px}}
 /* campo em pé no computador */
 @media(min-width:1000px){
-.palco.vertical{grid-template:auto minmax(0,1fr)/auto minmax(0,1fr);gap:10px 12px}.palco.vertical.comlance{grid-template-columns:auto clamp(196px,26%,250px) minmax(0,1fr)}
+.palco.vertical{grid-template:minmax(0,1fr)/auto minmax(0,1fr);gap:10px 12px}.palco.vertical.comlance{grid-template-columns:auto clamp(196px,26%,250px) minmax(0,1fr)}
 .vertical #abreLance{width:100%;margin:0;padding:8px 6px;gap:8px;line-height:1.15;font-size:14px}.vertical.desenhando #abreLance .t{display:inline}
-.vertical .faixa{grid-column:1/-1}.vertical .barra{grid-column:1;grid-row:2;flex-direction:column;justify-content:center;align-items:center}
+.vertical .barra{grid-column:1;grid-row:1;flex-direction:column;justify-content:center;align-items:center}
 .vertical .barra{width:136px}.vertical #fer{display:grid;grid-template-columns:1fr 1fr;width:100%}.vertical #fer button{min-width:0}.vertical #fer button:last-child{grid-column:1/-1;min-height:40px;flex-direction:row;gap:7px}
 .vertical #corl{flex-direction:column;padding:6px;width:100%;gap:4px}.vertical .tintas{grid-template-columns:repeat(4,1fr);width:100%}.vertical .fer .cor{width:100%;height:28px}.vertical .tipo{width:100%}.vertical .fer .tipo button{flex:1;min-height:38px}
-.vertical .quadro{grid-column:2;grid-row:2}.vertical.comlance .quadro{grid-column:3}
-.vertical .lance,.vertical .lance.um{grid-column:2;grid-row:2;align-self:center;grid-template-columns:minmax(0,1fr);gap:14px;padding:16px;border-radius:26px;position:relative}
+.vertical .quadro{grid-column:2;grid-row:1}.vertical.comlance .quadro{grid-column:3}
+.vertical .lance,.vertical .lance.um{grid-column:2;grid-row:1;align-self:center;grid-template-columns:minmax(0,1fr);gap:14px;padding:16px;border-radius:26px;position:relative}
 .vertical #fechaLance{position:absolute;right:12px;top:16px}.vertical .um #leg{padding-right:36px}.vertical #maisP{flex:1 0 100%;justify-content:center;padding:0 8px;white-space:nowrap}
 .vertical #leg{font-size:19px;max-height:280px}.vertical .passos{flex-wrap:wrap;padding:0}.vertical #nums{flex-wrap:wrap;max-width:none;flex-basis:100%;background:none;gap:4px}.vertical #nums button{background:var(--s2)}.vertical #nums button[aria-current=step]{background:var(--giz)}
 }
@@ -182,4 +194,5 @@ h1{font-size:12.8px}
 .abas,.foco .abas{display:flex;flex-direction:column;padding:2px;gap:0;justify-content:center}.abas button{min-height:0;flex:0 1 58px;font-size:13px}
 .folha,.foco .folha{left:auto;right:72px;top:0;bottom:0;height:auto;width:min(380px,60%);border-radius:24px 0 0 24px;transform:translateX(130%);margin:0}
 }
+.seg.fases button{flex:1 1 auto;padding-inline:5px;font-size:14px;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

@@ -53,7 +53,8 @@ const FORMACOES = [
   nome, oque, bom, cuidado, tras: +nome[0],
   slots: ("GOL 50 5," + s).split(",").map(t => { const [pos, x, y] = t.split(" "); return { pos, x: +x, y: +y }; })
 }));
-const INICIANTE = ["4-4-2", "4-3-3 Contenção", "4-2-3-1 Aberto", "4-2-1-3", "4-1-4-1", "5-3-2"];
+const PRINCIPAL = "4-2-3-1 Aberto";   // a formação do clube
+const INICIANTE = [PRINCIPAL, "4-4-2", "4-3-3 Contenção", "4-2-1-3", "4-1-4-1", "5-3-2"];
 
 // Números que cada posição prefere, no padrão brasileiro.
 const NUMEROS = { GOL:[1], LD:[2], ADD:[2], ZAG:[3,4,13], LE:[6], ADE:[6], VOL:[5,8,15], MC:[8,5,10,18], MEI:[10,20,21], MD:[7,17], ME:[11,16], PD:[7], PE:[11], SA:[10,11], ATA:[9,19] };
@@ -93,54 +94,55 @@ const FUNCOES = { GOL:F.GOL, ZAG:F.ZAG, LD:F.LAT, LE:F.LAT, ADD:F.LAT, ADE:F.LAT
 // Aulas. n = nosso time, e = eles (índice do jogador: [x, y] no campo). d = desenhos do passo. hl = quem olhar.
 // Nosso time: 4-3-3 Contenção → 0 GOL 1 LD 2 ZAG 3 ZAG 4 LE 5 VOL 6 MC(dir) 7 MC(esq) 8 PD 9 ATA 10 PE
 // Eles: 4-4-2 → 0 GOL 1 LD 2 ZAG 3 ZAG 4 LE 5 MD 6 MC 7 MC 8 ME 9 ATA 10 ATA (do lado contrário)
-const AULAS = [
+const AULAS = [   // nosso time no 4-2-3-1 Aberto: 1 LD, 2 e 3 ZAG, 4 LE, 5 e 6 VOL, 7 MD, 8 MEI, 9 ME, 10 ATA
   { nome: "Quem é quem no campo", sobre: "Os quatro setores do time e o trabalho de cada um.", passos: [
     { t: "Goleiro e defesa. Trabalho número um: não tomar gol. Com a bola, toque simples.", bola: [50,9], hl: [0,1,2,3,4] },
-    { t: "Meio-campo. Liga a defesa com o ataque. É quem mais corre e mais toca na bola.", bola: [50,29], hl: [5,6,7] },
-    { t: "Ataque. Os pontas abrem o campo e o atacante fica perto do gol deles.", bola: [50,48], hl: [8,9,10] },
-    { t: "O time anda junto. Quando a bola sobe, todo mundo sobe um pouco e mantém a distância.", bola: [52,58], n: {1:[86,42],2:[63,34],3:[37,34],4:[14,42],5:[50,45],6:[70,55],7:[30,55],8:[87,68],9:[50,72],10:[13,68],0:[50,14]} },
+    { t: "Os dois volantes. Protegem a zaga e começam a jogada. Quando um sobe, o outro fica.", bola: [50,25], hl: [5,6] },
+    { t: "Os três meias. Dois abertos, colados na linha, e um por dentro que liga o meio com o ataque.", bola: [50,34], hl: [7,8,9] },
+    { t: "O atacante. Joga perto do gol deles, segura a bola e finaliza.", bola: [50,43], hl: [10] },
+    { t: "O time anda junto. Quando a bola sobe, todo mundo sobe um pouco e mantém a distância.", bola: [54,57], n: {0:[50,14],1:[86,42],2:[63,34],3:[37,34],4:[14,42],5:[62,46],6:[38,46],7:[90,59],8:[51,60],9:[10,59],10:[50,73]} },
   ]},
   { nome: "Não corra atrás da bola", sobre: "O erro clássico de quem está começando, e como parar com ele.", passos: [
-    { t: "Errado: todo mundo foi na bola. Parece esforço, mas o campo inteiro ficou livre pra eles.", bola: [30,40], n: {4:[24,36],5:[33,35],7:[26,42],6:[37,41],10:[22,44],9:[34,46],3:[31,31]}, e: {5:[28,43],6:[62,48],8:[88,42],10:[68,34],9:[45,38]}, hl: [4,5,6,7,9,10], d: [["zona",[60,22],[96,52]]] },
-    { t: "Um passe e acabou: o jogador deles está sozinho do outro lado.", bola: [87,40], e: {8:[88,38]}, d: [["passe",[30,40],[86,40]]] },
-    { t: "Certo: só um aperta quem está com a bola. Os outros guardam sua região.", bola: [30,42], n: {4:[14,26],3:[37,20],5:[48,29],7:[30,36],6:[64,35],10:[16,46],9:[50,50]}, e: {5:[28,45],8:[86,50],6:[60,52],10:[60,28],9:[42,27]}, hl: [7] },
+    { t: "Errado: todo mundo foi na bola. Parece esforço, mas o campo inteiro ficou livre pra eles.", bola: [29,40], n: {1:[72,20],3:[33,26],4:[20,38],5:[38,38],6:[29,34],7:[55,40],8:[38,46],9:[20,47],10:[29,51]}, e: {5:[28,43],6:[62,50],8:[88,42],9:[49,29],10:[68,32]}, hl: [4,5,6,7,8,9,10], d: [["zona",[62,24],[96,52]]] },
+    { t: "Um passe e acabou: o jogador deles está sozinho do outro lado.", bola: [87,35], e: {8:[88,38]}, d: [["passe",[31,40],[85,36]]] },
+    { t: "Certo: só um aperta quem está com a bola. Os outros guardam sua região.", bola: [29,42], n: {1:[84,21],3:[37,18],4:[14,26],5:[56,31],6:[31,36],7:[83,38],8:[49,40],9:[13,42],10:[50,51]}, e: {5:[28,45],6:[61,53],8:[86,50],9:[43,27],10:[67,26]}, hl: [6] },
   ]},
   { nome: "Tabela, o famoso um-dois", sobre: "Toca, corre e recebe na frente. A primeira jogada pra aprender.", passos: [
-    { t: "Você está com a bola e tem um marcador na sua frente. Não tente driblar.", bola: [66,52], n: {6:[66,50],9:[54,66],8:[88,62]}, e: {7:[64,57],3:[56,72],2:[38,73],10:[58,41]}, hl: [6], d: [["passe",[66,52],[55,65]]] },
-    { t: "Toca no companheiro e corre pro espaço, sem parar pra admirar o passe.", bola: [55,64], n: {6:[72,57]}, e: {7:[62,60]}, hl: [6,9], d: [["corrida",[71,58],[75,65],[72,76]]] },
-    { t: "Ele devolve na frente. Em dois toques você passou pelo marcador.", bola: [72,76], n: {6:[71,74]}, e: {7:[65,60],3:[60,75]}, hl: [6], d: [["corrida",[71,77],[66,83],[60,88]]] },
+    { t: "Você é o meia central e tem um marcador na sua frente. Não tente driblar.", bola: [66,53.6], n: {5:[70,36],6:[40,33],7:[89,60],8:[66,50],9:[13,56],10:[54,66]}, e: {2:[39,76],3:[56,73],6:[38,67],7:[64,57],10:[57,41]}, hl: [8], d: [["passe",[65,54],[55,64]]] },
+    { t: "Toca no atacante e corre pro espaço, sem parar pra admirar o passe.", bola: [57.5,65], n: {8:[72,57]}, e: {7:[62,60]}, hl: [8,10], d: [["corrida",[72,59],[75,65],[72,75]]] },
+    { t: "Ele devolve na frente. Em dois toques você passou pelo marcador.", bola: [72,76], n: {8:[71,73]}, e: {3:[60,75],7:[65,60]}, hl: [8], d: [["corrida",[71,77],[66,83],[60,88]]] },
   ]},
   { nome: "Lateral passando nas costas", sobre: "Como criar um dois contra um pelo lado do campo.", passos: [
-    { t: "O ponta recebe aberto e chama a marcação do lateral deles.", bola: [84,62], n: {1:[88,46],8:[86,61],6:[70,52]}, e: {4:[84,70],8:[78,56]}, hl: [8], d: [["corrida",[91,48],[96,60],[93,76]]] },
-    { t: "O ponta leva a bola pra dentro. O marcador vai junto e abre o corredor.", bola: [73,66], n: {8:[74,65],1:[95,60]}, e: {4:[76,71]}, hl: [1,8], d: [["passe",[73,66],[93,78]]] },
-    { t: "O lateral recebe livre e cruza. Enquanto isso, o volante cobre o lugar dele.", bola: [93,80], n: {1:[93,78],5:[68,40],9:[52,84],10:[30,84]}, e: {4:[84,76]}, hl: [1,5], d: [["passe",[93,80],[52,88]]] },
+    { t: "O meia direita recebe aberto e chama a marcação do lateral deles.", bola: [83,64], n: {1:[89,46],5:[66,40],7:[86,61],8:[66,55],10:[50,68]}, e: {4:[84,70],8:[77,55],10:[56,48]}, hl: [7], d: [["corrida",[91,48],[96,60],[93,76]]] },
+    { t: "Ele leva a bola pra dentro. O marcador vai junto e abre o corredor.", bola: [73,67], n: {1:[95,60],7:[74,64]}, e: {4:[76,72]}, hl: [1,7], d: [["passe",[75,68],[93,78]]] },
+    { t: "O lateral recebe livre e cruza. Enquanto isso, um volante cobre o lugar dele.", bola: [92,80], n: {1:[93,77],5:[82,42],9:[26,83],10:[50,84]}, e: {4:[83,77]}, hl: [1,5], d: [["passe",[92,81],[53,88]]] },
   ]},
   { nome: "Impedimento sem mistério", sobre: "A linha amarela mostra até onde você pode ir.", imp: true, passos: [
-    { t: "A linha amarela passa pelo penúltimo jogador deles. O último costuma ser o goleiro.", bola: [50,52], n: {7:[48,50],9:[54,70]}, e: {1:[15,75],2:[38,74],3:[62,74],4:[85,75]}, hl: [9] },
-    { t: "Impedido: você passou da linha antes do passe sair. Lance anulado.", n: {9:[54,82]}, hl: [9], d: [["passe",[50,52],[54,80]]] },
-    { t: "Certo: espera na linha, sem passar dela, olhando quem está com a bola.", n: {9:[52,73]}, hl: [9], d: [["passe",[50,52],[55,84]],["corrida",[52,75],[54,80],[55,86]]] },
-    { t: "Correu junto com o passe? Valeu. O que conta é onde você estava quando a bola saiu.", bola: [55,86], n: {9:[55,84]}, hl: [9] },
+    { t: "A linha amarela passa pelo penúltimo jogador deles. O último costuma ser o goleiro.", bola: [50,53.6], n: {8:[49,50],10:[54,70]}, e: {1:[15,75],2:[38,74],3:[64,74],4:[85,75],6:[36,64],7:[66,63]}, hl: [10] },
+    { t: "Impedido: você passou da linha antes do passe sair. Lance anulado.", n: {10:[54,82]}, hl: [10], d: [["passe",[50,53],[54,79]]] },
+    { t: "Certo: espera na linha, sem passar dela, olhando quem está com a bola.", n: {10:[52,73]}, hl: [10], d: [["passe",[50,53],[55,84]],["corrida",[52,75],[54,80],[55,86]]] },
+    { t: "Correu junto com o passe? Valeu. O que conta é onde você estava quando a bola saiu.", bola: [55,86], n: {10:[55,83]}, hl: [10] },
   ]},
   { nome: "Marcar sem dar bote", sobre: "Um segura, outro cobre. Paciência ganha a bola.", passos: [
-    { t: "Ele vem com a bola. O mais perto se aproxima e para a dois passos. Não corre reto nele.", bola: [38,34], n: {7:[36,29],5:[48,25],3:[37,17]}, e: {6:[38,36],9:[44,24],10:[62,24]}, hl: [7], d: [["corrida",[33,33],[34,31],[36,30]]] },
-    { t: "O segundo fica atrás, na diagonal. Se o primeiro for driblado, ele está lá.", n: {5:[47,21]}, hl: [5,7], d: [["zona",[30,20],[50,32]]] },
-    { t: "Sem passe e sem espaço, ele erra ou volta. Aí sim você toma a bola.", bola: [36,31], n: {7:[36,30]}, e: {6:[40,38]}, hl: [7] },
+    { t: "Ele vem com a bola. O volante mais perto se aproxima e para a dois passos. Não corre reto nele.", bola: [38,34], n: {3:[38,16],5:[54,27],6:[35,24],8:[52,41],10:[50,52]}, e: {6:[38,37],9:[24,19],10:[66,25]}, hl: [6], d: [["corrida",[35,26],[35.5,28.5],[37,31.5]]] },
+    { t: "O outro volante fica atrás, na diagonal. Se o primeiro for driblado, ele está lá.", n: {5:[47,22],6:[37,29]}, hl: [5,6], d: [["zona",[30,18],[54,32]]] },
+    { t: "Sem passe e sem espaço, ele erra ou volta. Aí sim você toma a bola.", bola: [38.5,33], n: {6:[37,29.5]}, e: {6:[41,39]}, hl: [6] },
   ]},
   { nome: "Linha alta e linha baixa", sobre: "Quando apertar lá em cima e quando esperar atrás.", passos: [
-    { t: "Linha baixa: todo mundo perto do gol. Sem espaço nas costas, mas eles têm a bola.", bola: [50,46], n: {1:[80,15],2:[60,12],3:[40,12],4:[20,15],5:[50,20],6:[66,25],7:[34,25],8:[82,30],9:[50,40],10:[18,30]}, e: {1:[12,54],2:[38,58],3:[62,58],4:[88,54],5:[14,34],6:[42,42],7:[60,44],8:[86,34],9:[42,24],10:[60,24]}, d: [["zona",[14,8],[86,32]]] },
-    { t: "Linha alta: o time sobe junto e rouba a bola perto do gol deles.", bola: [38,84], n: {0:[50,18],1:[82,48],2:[62,44],3:[38,44],4:[18,48],5:[50,55],6:[64,66],7:[36,68],8:[78,76],9:[46,80],10:[24,78]}, e: {0:[50,95],1:[14,82],2:[38,86],3:[62,84],4:[86,80],5:[14,62],6:[42,72],7:[60,70],8:[86,60],9:[42,52],10:[60,50]} },
-    { t: "O risco: uma bola longa nas costas da zaga. Só jogue assim se todo mundo apertar junto.", bola: [44,32], n: {2:[60,34],3:[42,34]}, e: {9:[44,30]}, d: [["passe",[38,84],[44,34]]], hl: [2,3] },
+    { t: "Linha baixa: todo mundo perto do gol. Sem espaço nas costas, mas eles têm a bola.", bola: [43,47], n: {1:[80,15],2:[60,12],3:[40,12],4:[20,15],5:[60,21],6:[40,21],7:[82,29],8:[50,31],9:[18,29],10:[50,42]}, e: {1:[12,56],2:[38,62],3:[62,62],4:[88,56],5:[14,40],6:[42,50],7:[62,47],8:[86,40],9:[39,29],10:[62,29]}, d: [["zona",[12,8],[88,33]]] },
+    { t: "Linha alta: o time sobe junto e rouba a bola perto do gol deles.", bola: [39,84], n: {0:[50,18],1:[82,50],2:[63,45],3:[37,45],4:[18,50],5:[62,60],6:[40,60],7:[80,74],8:[52,68],9:[22,74],10:[46,80]}, e: {0:[50,95],1:[13,83],2:[37,87],3:[62,85],4:[87,83],5:[11,64],6:[34,73],7:[65,73],8:[89,63],9:[45,52],10:[56,52]} },
+    { t: "O risco: uma bola longa nas costas da zaga. Só jogue assim se todo mundo apertar junto.", bola: [45,27], n: {2:[59,37],3:[40,37]}, e: {9:[45,30]}, d: [["passe",[39,83],[45,33]]], hl: [2,3] },
   ]},
   { nome: "Contra-ataque em três passes", sobre: "Roubou, olhou pra frente, matou o jogo.", passos: [
-    { t: "O volante rouba a bola. Eles estão todos no ataque e desorganizados.", bola: [50,28], n: {5:[50,27],8:[84,40],10:[16,40],9:[52,48]}, e: {1:[14,54],2:[40,62],3:[62,62],4:[88,52],5:[18,34],6:[44,33],7:[60,36],8:[84,30],9:[42,20],10:[62,20]}, hl: [5], d: [["passe",[50,28],[52,46]]] },
-    { t: "Primeiro passe pra frente. Os pontas correm na mesma hora, cada um do seu lado.", bola: [52,48], n: {8:[84,56],10:[16,56]}, e: {1:[22,50],4:[78,49]}, hl: [8,9,10], d: [["passe",[52,48],[84,72]],["corrida",[84,58],[85,66],[84,74]],["corrida",[16,58],[18,68],[24,78]]] },
-    { t: "Bola no ponta. O atacante e o outro ponta entram na área em lugares diferentes.", bola: [82,78], n: {8:[83,76],9:[56,78],10:[30,80]}, e: {2:[46,76],3:[66,78],4:[86,64]}, hl: [8], d: [["passe",[82,78],[48,89]]] },
-    { t: "Passe pro lado e gol. Sozinho com o goleiro, passar vale mais que chutar.", bola: [46,97], n: {9:[52,90],10:[40,89]}, e: {0:[56,95]}, hl: [10] },
+    { t: "O volante rouba a bola. Eles estão todos no ataque e desorganizados. Passe um: no meia central.", bola: [52,29], n: {5:[52,27],6:[37,25],7:[85,40],8:[52,43],9:[15,40],10:[50,57]}, e: {1:[14,54],2:[38,65],3:[64,65],4:[88,53],5:[18,30],6:[40,36],7:[65,36],8:[84,29],9:[46,18],10:[55,19]}, hl: [5], d: [["passe",[52,30],[52,41]]] },
+    { t: "Os meias abertos correm na mesma hora, cada um do seu lado. Passe dois: na frente do meia direita.", bola: [53,46.6], n: {7:[85,56],9:[15,56],10:[50,61]}, e: {1:[24,51],4:[76,50]}, hl: [7,8,9], d: [["passe",[54,47],[84,73]],["corrida",[86,58],[87,66],[85,74]],["corrida",[15,58],[18,68],[24,78]]] },
+    { t: "Bola na direita. O atacante e o meia esquerda entram na área em lugares diferentes.", bola: [82,78], n: {7:[83,75],8:[53,62],9:[30,78],10:[56,78]}, e: {2:[45,76],3:[67,79],4:[88,63]}, hl: [7], d: [["passe",[81,79],[45,89]]] },
+    { t: "Passe três, pro lado, e gol. Sozinho com o goleiro, passar vale mais que chutar.", bola: [46,97], n: {9:[42,89],10:[55,88]}, e: {0:[58,95]}, hl: [9] },
   ]},
   { nome: "Cruzamento pra trás", sobre: "Chegou na linha de fundo? Olha quem vem de frente pro gol.", passos: [
-    { t: "O ponta chega no fundo. Os zagueiros correm pro gol olhando a bola.", bola: [86,90], n: {8:[88,88],9:[54,88],10:[32,86],6:[62,72],7:[42,70]}, e: {1:[36,90],2:[48,92],3:[60,92],4:[80,87],6:[42,79],7:[51,78]}, hl: [8] },
-    { t: "Na frente do gol está lotado. Sobra espaço na marca do pênalti.", n: {6:[58,80]}, hl: [6], d: [["zona",[50,81],[70,87]],["passe",[86,90],[60,84]]] },
-    { t: "Rola pra trás e quem chega bate de primeira.", bola: [59,84], n: {6:[59,82]}, hl: [6], d: [["passe",[59,84],[46,99]]] },
+    { t: "O meia direita chega no fundo. Os zagueiros correm pro gol olhando a bola.", bola: [86,91], n: {5:[69,58],6:[47,58],7:[88,88],8:[59,71],9:[29,85],10:[48,86]}, e: {0:[54,96],1:[32,93],2:[42,92],3:[62,92],4:[79,86],6:[37,79],7:[47,78]}, hl: [7] },
+    { t: "Na frente do gol está lotado. Sobra espaço na marca do pênalti.", n: {8:[60,77]}, hl: [8], d: [["zona",[52,81],[71,88]],["passe",[85,90],[62,84]]] },
+    { t: "Rola pra trás e o meia central, que vem de frente, bate de primeira.", bola: [60,84], n: {8:[60,81]}, hl: [8], d: [["passe",[59,86],[47,99]]] },
   ]},
 ];
 

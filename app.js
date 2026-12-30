@@ -33,12 +33,14 @@ const poe = (t, f, fase = "equil", bu = "equil") => forma(f).slots.map((p, i) =>
 const novoPasso = (fa, fb) => ({ t: "", p: [poe(0, fa), poe(1, fb)], b: [50, 50], d: [], hl: [], s: [{fase:"equil",bu:"equil"},{fase:"equil",bu:"equil"}] });
 // O quadro começa vazio. Cada time tem sempre 11 vagas; "fora" marca as que ainda não entraram em campo.
 const vazio = (f, cor) => { const T = time(f, cor); T.j.forEach(j => j.fora = true); return T; };
-const inicial = () => ({ v: 1, times: [vazio("4-3-3 Contenção", KITS[0]), vazio("4-4-2", KITS[1])], passos: [novoPasso("4-3-3 Contenção", "4-4-2")], bagre: -1, imp: false });
+const inicial = () => ({ v: 1, times: [vazio(PRINCIPAL, KITS[0]), vazio("4-4-2", KITS[1])], passos: [novoPasso(PRINCIPAL, "4-4-2")], bagre: -1, imp: false });
 const emCampo = T => T.j.filter(j => !j.fora).length;
 const rotulo = T => { const n = emCampo(T); return n === 11 ? T.f : n ? `${n} em campo` : "Vazio"; };
 let S = inicial(), at = 0, sel = null, aba = "tatica", lado = 0, filtro = "ini", fer = "mover", cor = "#ffffff", outra = "#00ffa8", linhaDe = { passe: "cheia", corrida: "ponto", caneta: "cheia", zona: "ponto" }, nomes = true, adv = true, vert = null, lanceAb = false, vel = 1, ordem = "nota", aula = -1, reserva = null, pendente = null, ctrl = 0;
 let elenco = [];
 const app = $("app"), gaveta = matchMedia("(max-width:999px)");
+const moraVer = () => gaveta.matches ? $("modo").after($("ver")) : document.querySelector(".hist").before($("ver"));   // em tela pequena os botoes de ver descem pra linha do campo
+moraVer(); gaveta.addEventListener("change", moraVer);
 const I = Object.fromEntries(Object.entries({
   desfaz: '<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>', refaz: '<path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/>', passos: '<path d="M4 19h5v-5h5V9h5V4"/><path d="m16 6.500 3-3 3 3"/>', reseta: '<path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/>', foco: '<path d="m9 5 7 7-7 7"/>', vert: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 12h12"/>', horiz: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M12 6v12"/>', salvar: '<path d="M6 4h12v16l-6-4-6 4z"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', mais: '<path d="M12 5v14M5 12h14"/>', lixo: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
   tatica: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.6"/>', jogador: '<path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0z"/>', aulas: '<path d="M2 9l10-5 10 5-10 5zM6 11.500v5c3 3 9 3 12 0v-5M22 9v6"/>', elenco: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.300.8 3.500 2.700 3.500 5.500"/>', dic: '<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/>',
@@ -162,8 +164,8 @@ const camp = $("campo"), quadro = $("quadro");
 const montaCampo = () => {
   const w = quadro.clientWidth || 1000, h = quadro.clientHeight || 640;
   pe = vert ?? w / h < .95; W = (pe ? L : C) + 2*M; H = (pe ? C : L) + 2*M;
-  incl = 3 * lim((W * h / w - 82) / H, pe ? .56 : .62, .9) - 1;
-  const v = [0, topoTv() - 46, W, H - topoTv() + 76];
+  incl = 3 * lim((W * h / w - (pe ? 82 : 58)) / H, pe ? .56 : .62, .9) - 1;
+  const sobra = pe ? 46 : 22, v = [0, topoTv() - sobra, W, H - topoTv() + sobra + 28];
   escTela = Math.min(w / v[2], h / v[3]); altTela = v[3] * escTela;
   elNome = {}; camp.setAttribute("viewBox", v.map(n1).join(" "));
   camp.innerHTML = `<g>${gramado()}</g><g id="gImp"></g><g id="gDes"></g><g id="gJog"></g><g id="gNom" aria-hidden="true"></g><g id="gFora" pointer-events="none"></g><g id="gNovo" pointer-events="none"></g>`;
@@ -265,11 +267,11 @@ const pintaBarras = () => {
   const deCasa = TINTAS.some(([c]) => c === cor), tipo = linhaDe[fer], tr = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke-width="3" ${d}/></svg>`;
   $("corl").innerHTML = `<div class="tipo">${[["cheia","Linha cheia",""],["ponto","Linha pontilhada",'stroke-dasharray=".1 6"']].map(([k, n, d]) => `<button data-e="${k}" aria-pressed="${tipo === k}" aria-label="${n}" title="${n}">${tr(d)}</button>`).join("")}</div>
   <div class="tintas">${TINTAS.map(([c, n]) => `<button class="cor" data-c="${c}" aria-pressed="${cor === c}" aria-label="Desenhar em ${n}" title="${n[0].toUpperCase() + n.slice(1)}" style="--c:${c}"><i></i></button>`).join("")}<label class="cor outra${deCasa ? "" : " on"}" title="Outra cor"${deCasa ? "" : ` style="--c:${cor}"`}><i></i><input type="color" id="outraCor" value="${outra}" aria-label="Outra cor"></label></div>`;
-  $("ver").innerHTML = `<button class="vira" data-v="vert" title="Virar o campo">${pe ? I.horiz : I.vert}Virar pra ${pe ? "horizontal" : "vertical"}</button>` + [["nomes","Nomes",nomes],["adv","Adversário",adv && emCampo(S.times[1])],["imp","Impedimento",S.imp]].map(([k, n, v]) => `<button data-v="${k}" aria-pressed="${!!v}">${n}</button>`).join("");
+  $("ver").innerHTML = `<button class="vira" data-v="vert" aria-label="Virar pra ${pe ? "horizontal" : "vertical"}" title="Virar pra ${pe ? "horizontal" : "vertical"}">${pe ? I.horiz : I.vert}<span>Virar<span class="t"> pra ${pe ? "horizontal" : "vertical"}</span></span></button>` + [["nomes","Nomes",nomes],["adv","Adversário",adv && emCampo(S.times[1])],["imp","Impedimento",S.imp]].map(([k, n, v]) => `<button data-v="${k}" aria-pressed="${!!v}">${n}</button>`).join("");
   $("palco").classList.toggle("desenhando", ehDes()); $("palco").classList.toggle("apagando", fer === "apagar");
   $("desfaz").disabled = !ant.length; $("refaz").disabled = !prox.length;
   $("placar").innerHTML = [0, 1].map(t => `<button data-t="${t}" aria-pressed="${aba === "tatica" && lado === t && (gaveta.matches ? app.classList.contains("gaveta") : !app.classList.contains("foco"))}" aria-label="Mudar tática: ${t ? "adversário" : esc(CLUBE.nome)}, ${rotulo(S.times[t])}">${camisa(S.times[t].cor)}<span><b>${rotulo(S.times[t])}</b><small>${t ? "Adversário" : esc(CLUBE.nome)}</small></span></button>`).join("<i>x</i>");
-  $("modo").innerHTML = pendente ? `<button class="pil" data-larga="1">${I.x}Cancelar</button><span>${S.times[0].j.some(j => j.nome === pendente) ? `Clique no novo lugar de ${esc(pendente)}` : emCampo(S.times[0]) < 11 ? `Clique no campo pra colocar ${esc(pendente)}` : `Clique em quem dá lugar a ${esc(pendente)}`}</span>` : aula < 0 ? "" : `<button class="pil" data-sai="1">${I.x}Sair da aula</button><span>${AULAS[aula].nome}</span>${!tocando && at === S.passos.length - 1 && aula < AULAS.length - 1 ? `<button class="pil ac" data-prox="1">Próxima aula</button>` : ""}`;
+  $("modo").innerHTML = pendente ? `<button class="pil" data-larga="1">${I.x}Cancelar</button><span class="guia">${S.times[0].j.some(j => j.nome === pendente) ? `Clique no novo lugar de ${esc(pendente)}` : emCampo(S.times[0]) < 11 ? `Clique no campo pra colocar ${esc(pendente)}` : `Clique em quem dá lugar a ${esc(pendente)}`}</span>` : aula < 0 ? "" : `<button class="pil" data-sai="1">${I.x}Sair da aula</button><span>${AULAS[aula].nome}</span>${!tocando && at === S.passos.length - 1 && aula < AULAS.length - 1 ? `<button class="pil ac" data-prox="1">Próxima aula</button>` : ""}`;
 };
 // O passo a passo só ocupa espaço quando a pessoa abre, ou durante uma aula.
 const mostraLance = v => { lanceAb = v; if (!v && tocando) { para(); pinta(false); } pintaLance(); };
@@ -298,11 +300,11 @@ const ORD = { nota: ["Nota", m => m.nota], gols: ["Gols", m => m.gols], assist: 
 const ABAS = {
   tatica: ["Tática", () => {
     const T = S.times[lado], f = forma(T.f), s = passo().s[lado], n = emCampo(T);
-    const l = FORMACOES.filter(x => filtro === "ini" ? INICIANTE.includes(x.nome) : x.tras === +filtro);
+    const l = filtro === "ini" ? INICIANTE.map(forma) : FORMACOES.filter(x => x.tras === +filtro);
     return seg("lado", [[0, esc(CLUBE.nome || "Nosso time"), kt(S.times[0].cor)], [1, "Adversário", kt(S.times[1].cor)]], lado, "time") +
     (n === 11 ? `<h2>${f.nome}</h2><p class="p">${f.oque}</p><div class="pc"><div><b>Ponto forte</b><span>${f.bom}</span></div><div><b>Cuidado</b><span>${f.cuidado}</span></div></div>` : `<h2>${n ? `${n} de 11 em campo` : lado ? "Sem adversário" : "Campo vazio"}</h2><p class="p">${n ? "Escolha uma formação pra completar os 11." : "Escolha uma formação e os 11 entram de uma vez."}${lado ? "" : " Pra colocar alguém pelo nome, use a aba Elenco."}</p>`) +
     `${n ? `<div class="acoes" style="margin-top:10px"><button class="pil" data-a="esvazia">Tirar todos do campo</button></div>` : ""}
-    ${n ? `<h3>Fase do jogo</h3>${seg("fase", Object.entries(FASES).map(([k, v]) => [k, v[0]]), s.fase)}<p class="p" style="margin:8px 0 0">${FASES[s.fase][1]}</p>` : ""}
+    ${n ? `<h3>Fase do jogo</h3>${seg("fase", Object.entries(FASES).map(([k, v]) => [k, v[0]]), s.fase, "fases")}<p class="p" style="margin:8px 0 0">${FASES[s.fase][1]}</p>` : ""}
     <h3>${n === 11 ? "Trocar formação" : "Escolher formação"}</h3>${seg("filtro", [["ini","Fáceis"],["3","3 atrás"],["4","4 atrás"],["5","5 atrás"]], filtro)}
     <div class="minis">${l.map(x => `<button data-form="${x.nome}" aria-pressed="${n === 11 && x.nome === T.f}">${mini(x)}${x.nome}</button>`).join("")}</div>
     ${n ? `<h3>Estilo de construção</h3>${seg("bu", [["curto","Passe curto"],["equil","Equilibrado"],["contra","Contra-ataque"]], s.bu)}
@@ -375,8 +377,8 @@ const toca = () => { if (tocando) { para(); pinta(false); return; } if (S.passos
 /* ---------- aulas ---------- */
 const montaAula = i => {
   const a = AULAS[i], cs = (reserva?.S || S).times.map(t => t.cor);
-  const s = { v: 1, times: [time("4-3-3 Contenção", cs[0]), time("4-4-2", cs[1])], passos: [], bagre: -1, imp: !!a.imp };
-  let base = novoPasso("4-3-3 Contenção", "4-4-2");
+  const s = { v: 1, times: [time(PRINCIPAL, cs[0]), time("4-4-2", cs[1])], passos: [], bagre: -1, imp: !!a.imp };
+  let base = novoPasso(PRINCIPAL, "4-4-2");
   a.passos.forEach(p => { base = clone(base); base.t = p.t; if (p.bola) base.b = p.bola; Object.entries(p.n || {}).forEach(([k, v]) => base.p[0][k] = v); Object.entries(p.e || {}).forEach(([k, v]) => base.p[1][k] = v); base.hl = p.hl || []; base.d = (p.d || []).map(([k, ...q]) => ({ k, c: k === "passe" ? "#ffffff" : "#ffd21f", p: q })); s.passos.push(base); });
   return s;
 };
@@ -625,7 +627,7 @@ $("foto").onclick = async () => {
 /* ---------- início ---------- */
 $("desfaz").innerHTML = I.desfaz; $("refaz").innerHTML = I.refaz; $("foco").innerHTML = I.foco; $("fecha").innerHTML = I.x; $("maisP").innerHTML = I.mais + "<span>Novo passo</span>"; $("fechaLance").innerHTML = I.x; $("menosP").innerHTML = I.lixo;
 $("reseta").innerHTML = I.reseta + '<span class="t">Resetar</span>';
-$("abreSalvos").innerHTML = I.salvar + '<span class="t">Salvar e enviar</span>';
+$("abreSalvos").innerHTML = I.salvar + '<span class="t">Salvar<span class="mais"> e enviar</span></span>';
 gaveta.addEventListener("change", () => { app.classList.remove("gaveta"); pintaPainel(); pintaBarras(); pintaLance(); });
 let tTam;
 const refaz = () => { if (arr || !grama) return; montaCampo(); pintaCampo(); pintaBarras(); pintaLance(); };

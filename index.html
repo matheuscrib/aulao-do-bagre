@@ -8,13 +8,14 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,400..900&family=Familjen+Grotesk:wght@400..700&display=swap">
-<link rel="stylesheet" href="estilo.css?v=fe7b2e1d">
+<link rel="stylesheet" href="estilo.css?v=31e05bb9">
 </head>
 <body>
 <div class="app" id="app">
 <header>
   <h1>AULÃO DO BAGRE</h1>
   <div class="placar" id="placar" role="group" aria-label="Formação dos times"></div>
+  <div class="ver" id="ver" role="group" aria-label="O que mostrar"></div>
   <div class="hist">
     <button class="pil" id="reseta" aria-label="Resetar quadro" title="Resetar quadro: deixa o campo vazio"></button>
     <button class="ico" id="desfaz" aria-label="Desfazer" title="Desfazer (Ctrl+Z)"></button>
@@ -23,7 +24,7 @@
   </div>
 </header>
 <main class="palco" id="palco">
-  <div class="faixa"><div id="modo"></div><div class="ver" id="ver" role="group" aria-label="O que mostrar"></div></div>
+  <div class="faixa"><div id="modo"></div></div>
   <div class="quadro" id="quadro"><svg id="campo" role="group" aria-label="Campo com os dois times. Use Tab para escolher um jogador e as setas para mover."></svg></div>
   <div class="barra"><div class="fer" id="fer" role="group" aria-label="Ferramentas"></div><div class="fer" id="corl" role="group" aria-label="Linha e cor do desenho"></div><button id="abreLance" aria-controls="lance"></button></div>
   <div class="lance" id="lance">
@@ -52,7 +53,7 @@
   <form class="fila" id="fAbre"><input type="text" id="cod" autocomplete="off" aria-label="Código recebido" placeholder="Cole um código recebido"><button class="pil">Abrir</button></form>
 </dialog>
 <div id="aviso" role="status"></div>
-<script src="dados.js?v=3304d782"></script>
-<script src="app.js?v=e9e05c28"></script>
+<script src="dados.js?v=4d1f149a"></script>
+<script src="app.js?v=446d7474"></script>
 </body>
 </html>
