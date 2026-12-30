@@ -328,7 +328,7 @@ const ABAS = {
     <h3>${pendente ? `Toque no lugar de ${esc(pendente)} no campo` : "Toque num nome pra escalar"}</h3>
     ${temN ? seg("ordem", Object.entries(ORD).map(([k, v]) => [k, v[0]]), ordem) : ""}
     <ul class="lista">${l.map(m => { const j = S.times[0].j.find(x => x.nome === m.nome); return `<li><button class="it memb" data-m="${esc(m.nome)}" aria-pressed="${pendente === m.nome}"><span class="ger" aria-label="Geral">${esc(m.geral || "")}</span><span style="font-size:inherit"><b>${esc(m.nome)}</b><span>${j ? `Escalado de ${j.pos}` : "No banco"}${m.jogos ? `, ${nJ(m)}` : ""}</span></span>${temN ? `<span class="val">${pct(ORD[ordem][1](m) ?? "")}</span>` : ""}</button></li>`; }).join("")}</ul>
-    <div class="acoes"><button class="pil ac" data-a="escala">Escalar automático</button><button class="pil" data-a="limpaN">Tirar todos</button></div>
+    <div class="acoes"><button class="pil ac" data-a="escala">Escalar automático</button><button class="pil" data-a="limpaN">Tirar todos</button><button class="pil" data-a="padrao">Salvar como padrão</button></div><p class="p">O botão Resetar volta pra escalação padrão${padrao ? "" : ". Enquanto você não salvar a sua, é a automática"}.</p>
     <details><summary>Atualizar estatísticas</summary><p class="p" style="margin:0">Abra os <a href="https://proclubs.ea.com/api/fc/members/stats?platform=common-gen5&clubId=${CLUBE.id}" target="_blank" rel="noopener">dados do clube na EA</a>, copie a página toda e cole aqui. Também aceita só nomes, um por linha.</p><textarea class="cx" id="cola" rows="3" aria-label="Dados da EA ou nomes"></textarea><div class="acoes"><button class="pil ac" data-a="importa">Atualizar elenco</button><a class="pil" href="https://proclubstracker.com/club/${CLUBE.id}?platform=common-gen5&div=6" target="_blank" rel="noopener">Abrir tracker</a></div></details>
     <p class="p" style="margin-top:14px">Números de ${esc(le("elencoData") || CLUBE.atualizado)}, da EA e do Pro Clubs Tracker.</p>`; }],
   dic: ["Gírias", () => `<h2>Pra entender a gritaria no chat</h2><dl>${DICIONARIO.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>
@@ -417,8 +417,24 @@ const trocaForma = (t, nome) => {
   if (!t && S.bagre >= 0) S.bagre = dono.findIndex(j => j?.bg);
   if (sel?.t === t) sel = null;
 };
+// Escalação pra onde o Resetar volta: a que a pessoa salvou como padrão ou, sem nenhuma, a automática.
+let padrao = null;
+const guardaPadrao = () => { padrao = clone({ v: 1, times: S.times, passos: [novoPasso(S.times[0].f, S.times[1].f)], bagre: S.bagre }); guarda("padrao", padrao); };
+const voltaEscalacao = () => {
+  const [a, b] = S.times, era = S.bagre, quem = era >= 0 ? a.j[era].nome : "", P = padrao ? clone(padrao) : inicial();
+  S.times = [{ ...P.times[0], cor: a.cor }, time(b.f, b.cor)]; S.bagre = P.bagre;
+  if (!padrao) escala();
+  // O título de bagre é da pessoa, não da vaga: segue com ela onde ela estiver.
+  const i = quem ? S.times[0].j.findIndex(j => j.nome === quem) : -1;
+  if (era < 0) S.bagre = -1; else if (i >= 0) S.bagre = i; else if (S.bagre < 0) S.bagre = era;
+  if (a.f !== S.times[0].f) trocaForma(0, a.f);
+};
 // Quem já estava na vaga troca de lugar com quem chega.
-const escalaEm = (nome, i) => { const J = S.times[0].j, de = J.find(j => j.nome === nome); if (de) de.nome = J[i].nome; J[i].nome = nome; };
+const escalaEm = (nome, i) => {
+  const J = S.times[0].j, k = J.findIndex(j => j.nome === nome);
+  if (k >= 0) { if (S.bagre === k) S.bagre = i; else if (S.bagre === i && J[i].nome) S.bagre = k; J[k].nome = J[i].nome; }
+  J[i].nome = nome;
+};
 
 /* ---------- eventos do campo ---------- */
 const ponto = e => { const m = camp.getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return inv(p.x, p.y).map(v => r1(lim(v, 0, 100))); };
@@ -489,11 +505,12 @@ clica("abas", d => !gaveta.matches && d.aba === aba && !app.classList.contains("
 $("veu").onclick = $("puxa").onclick = fechaFolha;
 $("vel").onclick = () => { vel = vel === 1 ? .5 : 1; pintaLance(); };
 $("foco").onclick = trocaFoco;
-// Mantém formações, nomes e cores; tira passos, desenhos e movimentos. Numa aula, volta a aula ao original.
+// Mantém formações e cores; tira passos, desenhos e movimentos e volta cada um pra vaga da escalação padrão. Numa aula, volta a aula ao original.
 $("reseta").onclick = () => {
   if (aula >= 0) { para(); S = montaAula(aula); at = 0; ant.length = prox.length = 0; pinta(); return avisa("Aula de volta ao começo"); }
-  muda(() => { S.passos = [novoPasso(S.times[0].f, S.times[1].f)]; at = 0; });
-  avisa("Quadro resetado", () => anda(ant, prox));
+  pendente = null;
+  muda(() => { voltaEscalacao(); S.passos = [novoPasso(S.times[0].f, S.times[1].f)]; at = 0; });
+  avisa("Quadro e escalação resetados", () => anda(ant, prox));
 };
 clica("nums", d => { para(); at = +d.n; pinta(); });
 $("tocar").onclick = toca;
@@ -539,6 +556,7 @@ clica("painel", d => {
   else if (d.a === "bagre") muda(() => S.bagre = S.bagre === sel.i ? -1 : sel.i);
   else if (d.a === "volta") fechaAula();
   else if (d.a === "escala") { if (aula >= 0) fechaAula(); muda(escala); avisa("Time escalado pelos que mais jogaram"); }
+  else if (d.a === "padrao") { if (aula >= 0) fechaAula(); guardaPadrao(); pinta(); avisa("Escalação padrão salva. O Resetar volta pra ela."); }
   else if (d.a === "limpaN") muda(() => S.times[0].j.forEach(j => j.nome = ""));
   else if (d.a === "importa") { let l = []; try { l = leElenco($("cola").value); } catch {} if (!l.length) return avisa("Não achei nenhum nome. Cole a página inteira ou um nome por linha."); elenco = completa(l); guarda("elenco", elenco); guarda("elencoData", new Date().toLocaleDateString("pt-BR")); $("cola").value = ""; pinta(); avisa(`${l.length} no elenco`); }
 });
@@ -588,6 +606,7 @@ const inicia = d => {
   const base = leElenco(JSON.stringify(CLUBE)), e = le("elenco");
   elenco = Array.isArray(e) && e.length ? completa(e) : base;
   escala();
+  try { const q = le("padrao"); if (q) padrao = limpa(q); } catch {}
   try { const g = d?.S || le("atual"); if (g) { S = limpa(g); at = lim(d?.at || 0, 0, S.passos.length - 1); if (!le("semente") && !S.times[0].j.some(j => j.nome)) escala(); } } catch {}
   guarda("semente", 1);
   recolhe(!!le("recolhido")); vert = le("vert"); lanceAb = !!le("lance"); emPe();
